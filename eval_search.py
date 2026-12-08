@@ -21,6 +21,7 @@ Usage:
     python eval_search.py data/search --label-jev          # Jev labels what is unjudged
     python eval_search.py data/search --save after.json --compare before.json
     python eval_search.py data/search --per-query --unjudged todo.jsonl
+    python eval_search.py data/search --api http://localhost:6464   # through the JSON API (#57)
 
 Latency: the whole query set runs once to warm up (loads the model and the
 caches), then --repeat timed passes. Each query's time is its median over the
@@ -134,15 +135,47 @@ def story_id(result):
     return result['url'].rsplit('/', 1)[-1]
 
 
-def run_queries(queries, search_dir, repeat=1, top=TOP):
+def local_search(search_dir, top=TOP):
+    "A search function calling story_search directly: query -> (ids, related)"
+    def search(query):
+        results = story_search.search(query, limit=top, search_dir=search_dir)
+        return [story_id(r) for r in results], bool(getattr(results, 'related', False))
+    return search
+
+
+def api_search(base_url, top=TOP):
+    """A search function calling the JSON API (#57) of a running site:
+    query -> (ids, related). A 400 (nothing to search for) counts as no results."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    def search(query):
+        url = '%s/api/search?%s' % (base_url.rstrip('/'),
+                                    urllib.parse.urlencode({'q': query, 'per_page': top}))
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = json.load(response)
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            if exc.code == 400:
+                return [], False
+            raise
+        return [r['id'] for r in data['results']], data['related']
+    return search
+
+
+def run_queries(queries, search_dir, repeat=1, top=TOP, search=None):
     """Run every query: one warm-up pass, then `repeat` timed passes.
-    Returns one dict per query with ids, errors and milliseconds."""
+    Returns one dict per query with ids, errors and milliseconds.
+    search(query) -> (ids, related) defaults to calling story_search directly."""
+    search = search or local_search(search_dir, top)
     counter = ErrorCounter()
     story_search.logger.addHandler(counter)
     try:
         for _, query in queries:
             try:
-                story_search.search(query, limit=top, search_dir=search_dir)
+                search(query)
             except Exception:
                 pass
         runs = []
@@ -152,9 +185,7 @@ def run_queries(queries, search_dir, repeat=1, top=TOP):
             for _ in range(max(repeat, 1)):
                 start = time.perf_counter()
                 try:
-                    results = story_search.search(query, limit=top, search_dir=search_dir)
-                    ids = [story_id(r) for r in results]
-                    related = bool(getattr(results, 'related', False))
+                    ids, related = search(query)
                 except Exception as exc:
                     error = '%s: %s' % (type(exc).__name__, exc)
                 times.append((time.perf_counter() - start) * 1000)
@@ -355,11 +386,14 @@ def agreement(labels, a, b):
 # ---------------------------------------------------------------- main
 
 def evaluate(search_dir, queries_path=QUERIES, labels_path=LABELS, judges=('human', 'jev'),
-             repeat=1, label_jev=False, top=TOP):
-    "Run the eval. Returns (runs, summary, labels)."
+             repeat=1, label_jev=False, top=TOP, api=None):
+    """Run the eval. Returns (runs, summary, labels). With api (a base URL like
+    http://localhost:6464) the queries go through the running site's JSON API;
+    search_dir is still read to check phrases and exclusions."""
     queries = read_queries(queries_path)
     labels = read_labels(labels_path)
-    runs = run_queries(queries, search_dir, repeat, top)
+    runs = run_queries(queries, search_dir, repeat, top,
+                       search=api_search(api, top) if api else None)
     check_runs(runs, search_dir, labels, judges)
     if label_jev:
         pairs = unjudged_pairs(runs)
@@ -387,16 +421,21 @@ def main():
                         help='Write unjudged results (query, id, body) as JSON lines')
     parser.add_argument('--save', metavar='FILE', help='Save the report as JSON')
     parser.add_argument('--compare', metavar='FILE', help='Show changes against a saved report')
+    parser.add_argument('--api', metavar='URL',
+                        help='Search through the JSON API of a running site (e.g. '
+                             'http://localhost:6464) instead of calling story_search. '
+                             'search_dir must be the index that site uses.')
     args = parser.parse_args()
 
     if not os.path.exists(os.path.join(args.search_dir, 'search.db')):
         parser.error('no search.db in %s' % args.search_dir)
     judges = [j.strip() for j in args.judges.split(',') if j.strip()]
     runs, summary, labels = evaluate(args.search_dir, args.queries, args.labels, judges,
-                                     args.repeat, args.label_jev)
+                                     args.repeat, args.label_jev, api=args.api)
 
-    print('Search eval: %s, %d queries, judges %s, top %d'
-          % (args.search_dir, len(runs), '>'.join(judges), TOP))
+    print('Search eval: %s%s, %d queries, judges %s, top %d'
+          % (args.search_dir, ' via %s' % args.api if args.api else '', len(runs),
+             '>'.join(judges), TOP))
     print(format_table(summary))
     if args.per_query:
         print()

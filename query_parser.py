@@ -131,6 +131,14 @@ class Query:
         "Only words: no quotes, exclusions or operators"
         return not (self.has_phrase or self.excluded or self.operators)
 
+    def describe(self):
+        """The parsed query as plain data (for the JSON API): words and phrases
+        that must match, groups joined by OR, and what is excluded"""
+        return {'words': [c[0].text for c in self.clauses if len(c) == 1 and not c[0].quoted],
+                'phrases': [c[0].text for c in self.clauses if len(c) == 1 and c[0].quoted],
+                'any_of': [[t.text for t in c] for c in self.clauses if len(c) > 1],
+                'excluded': [t.text for t in self.excluded]}
+
     def vector_text(self):
         """The text to embed. Plain queries are embedded as typed (so an emoji or
         a sentence keeps its meaning); otherwise every searched term, without

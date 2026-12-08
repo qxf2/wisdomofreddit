@@ -322,17 +322,37 @@ def rrf(*ranked_lists):
     return sorted(scores, key=scores.get, reverse=True)
 
 
+RESULT_COLUMNS = 'id, link_id, score, body, name, created_utc, subreddit, parent_id, gilded, month'
+
+
 def to_result(row):
-    "A stories row as the fields the templates expect (the old Whoosh schema)"
-    (id_, link_id, score, body, name, created_utc, subreddit, parent_id, gilded) = row
-    return {'url': 'https://www.reddit.com/comments/%s/x/%s' % ((link_id or '')[3:], id_),
+    """A stories row (RESULT_COLUMNS) as the fields the templates expect (the
+    old Whoosh schema), plus id, month and created_utc for the JSON API"""
+    (id_, link_id, score, body, name, created_utc, subreddit, parent_id, gilded, month) = row
+    return {'id': id_,
+            'url': 'https://www.reddit.com/comments/%s/x/%s' % ((link_id or '')[3:], id_),
             'comment': body,
             'score': score,
             'created': str(created_utc),
+            'created_utc': created_utc,
+            'month': month or '',
             'subreddit': subreddit,
             'parent': (parent_id or '')[3:],
             'gilded': gilded,
             'name': name}
+
+
+def get_story(story_id, search_dir=DEFAULT_DIR):
+    "One story as a result dict, or None if it isn't indexed"
+    if not os.path.exists(os.path.join(search_dir, 'search.db')):
+        return None
+    con = sqlite3.connect(os.path.join(search_dir, 'search.db'))
+    try:
+        row = con.execute('SELECT %s FROM stories WHERE id = ?' % RESULT_COLUMNS,
+                          (story_id,)).fetchone()
+    finally:
+        con.close()
+    return to_result(row) if row else None
 
 
 class Results(list):
@@ -361,8 +381,8 @@ def search(query, limit=25, search_dir=DEFAULT_DIR):
         if not ranked:
             return results
         rows = con.execute(
-            'SELECT rowid, id, link_id, score, body, name, created_utc, subreddit, parent_id, gilded '
-            'FROM stories WHERE rowid IN (%s)' % ','.join('?' * len(ranked)), ranked).fetchall()
+            'SELECT rowid, %s FROM stories WHERE rowid IN (%s)'
+            % (RESULT_COLUMNS, ','.join('?' * len(ranked))), ranked).fetchall()
         by_rowid = {r[0]: to_result(r[1:]) for r in rows}
         results.extend(by_rowid[r] for r in ranked if r in by_rowid)
         return results
