@@ -164,6 +164,31 @@ def is_filter(word):
     return Filters().add(word)
 
 
+_FILTER_KINDS = {'subreddit': _SUBREDDIT, 'month': _MONTH, 'score': _SCORE}
+
+
+def without_filters(text, kinds=('subreddit', 'month', 'score')):
+    "The query text without its filters of these kinds (all kinds by default)"
+    patterns = [_FILTER_KINDS[k] for k in kinds]
+    return ' '.join(w for w in text.split() if not any(p.match(w) for p in patterns))
+
+
+def filter_words(subreddit='', month='', score=''):
+    """Filter words to add to a query, from a filter form: subreddit is one or
+    more names (comma or space separated, with or without r/), month a value
+    like 2025-12 or 2024-01..2025-06, score like >=500 or 100..500. Blank
+    values add nothing; values that are not valid filters are dropped."""
+    words = []
+    for name in re.split(r'[\s,]+', subreddit or ''):
+        name = re.sub(r'^/?r/', '', name.strip(), flags=re.I)
+        if name and is_filter('r/' + name):
+            words.append('r/' + name)
+    for word in ('month:' + (month or '').strip(), 'score:' + (score or '').strip()):
+        if not word.endswith(':') and is_filter(word):
+            words.append(word)
+    return words
+
+
 def with_subreddit(text, subreddit):
     "The query text with any subreddit filter replaced by subreddit:<name>"
     words = [w for w in text.split() if not _SUBREDDIT.match(w)]

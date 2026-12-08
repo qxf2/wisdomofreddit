@@ -1,16 +1,30 @@
-{% include "header.html"%}
-<div class="container toppy">
-  <div class="col-md-10 col-md-offset-1">
-    <blockquote class="blockquote-reverse">
-      Ordinary life is pretty complex stuff. <footer>Harvey Pekar</footer>
-    </blockquote>
-  </div>
-  <div class="col-md-10 col-md-offset-1">
-    <h1 class="margin-base-vertical">About Wisdom of reddit</h1>
-    <p class="text-justify">
-      Wisdom of reddit helps writers research the events, activities and lives of normal people. I think it will be a valuable research tool for writers looking to incorporate some realism into their stories. The results also help you discover online communities relevant to your interests. Wisdom of reddit is a property of <a href="http://www.qxf2.com">Qxf2 Services</a> and is being developed by <a href="https://www.linkedin.com/in/arunkumar-muralidharan-808ba810">Arunkumar Muralidharan</a>. 
-    </p>
-  </div>
-  {% include "more_about.html"%}
-</div>
-{% include "footer.html"%}
+{% extends "layout.html" %}
+{% block title %}About · Wisdom of reddit{% endblock %}
+{% block content %}
+<article class="page">
+  <blockquote><p style="margin:0">Ordinary life is pretty complex stuff.</p><footer>Harvey Pekar</footer></blockquote>
+  <h1>About Wisdom of reddit</h1>
+  <p>Wisdom of reddit helps writers research the events, activities and lives of normal people. I think it will be a valuable research tool for writers looking to incorporate some realism into their stories. The results also help you discover online communities relevant to your interests. Wisdom of reddit is a property of <a href="https://qxf2.com">Qxf2 Services</a> and is being developed by <a href="https://www.linkedin.com/in/arunkumar-muralidharan-808ba810">Arunkumar Muralidharan</a>.</p>
+
+  <h2>Technical details</h2>
+  <p>Wisdom of reddit indexes reddit comments that tell a story. It starts from the monthly reddit comment dumps and keeps comments that are more than 150 words long and have scored more than 35 upvotes. An AI model then picks the ones that read like a real, vivid story. The index currently holds about 35,000 stories from December 2025. Searches combine keyword search (SQLite FTS5, with exact "quoted phrases") and semantic search (sentence embeddings with Jammi), so plain-English queries like <i>worst job interview ever</i> work too. The tech stack of Wisdom of reddit includes: Python, FastAPI, SQLite FTS5, Jammi, nginx, git and is hosted on EC2. There is a <a href="/docs">JSON search API</a> too.</p>
+
+  <h2>Known limitations</h2>
+  <p>Wisdom of reddit has indexed only a small subset of all reddit comments: long, upvoted comments that tell a story, from December 2025 for now. Older months are being added. So it is possible that a comment you were looking for is not showing up.</p>
+
+  <h2>What's cooking</h2>
+  <p>I am working on the following (in order of priority):</p>
+  <ul>
+    <li>Covering all reddit comments back to 2007, instead of just December 2025</li>
+    <li>Including relevant threads in the search results</li>
+    <li>A more creative writing prompt that incorporates images and words</li>
+  </ul>
+  <p>Filtering by subreddit, month and upvotes is done: see the <a href="/pro-tips">search tips</a>. A great way to get me to change my priorities is to email me at &#109;&#097;&#107;&#064;&#113;&#120;&#102;&#050;.com.</p>
+
+  <h2>Feedback</h2>
+  <p>If you find bugs or have suggestions, please send feedback to <b>&#109;&#097;&#107;&#064;&#113;&#120;&#102;&#050;.com</b>.</p>
+
+  <h2>Donations</h2>
+  <p>Thanks - that's very thoughtful of you. I am fortunate enough to not need the money as of today. If Wisdom of reddit helped you, and you *really* feel like giving, please <a href="https://wikimediafoundation.org/wiki/Ways_to_Give">donate to the Wikimedia foundation</a> instead.</p>
+</article>
+{% endblock %}

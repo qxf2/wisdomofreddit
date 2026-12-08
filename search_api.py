@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 import story_search
+import story_text
 from query_parser import parse_query
 
 MAX_RESULTS = 100     # stories ranked per query; fusing two lists of 25 gives at most 50
@@ -70,8 +71,8 @@ class Error(BaseModel):
 
 
 def snippet(text, chars=SNIPPET_CHARS):
-    "The first `chars` characters of text on one line, cut at a word"
-    text = ' '.join((text or '').split())
+    "The first `chars` characters of text as plain text on one line (no markdown), cut at a word"
+    text = story_text.to_plain(text)
     if len(text) <= chars:
         return text
     cut = text[:chars + 1]
