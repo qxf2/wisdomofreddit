@@ -40,7 +40,8 @@
 	    <b>Link: </b><a href = "{{ result.url }}">{{ result.url }}</a>
 	  </div>
 	  <div class="col-md-4">
-	    <b>Sub-reddit: </b><a href = "http://reddit.com/r/{{ result.subreddit }}">/r/{{ result.subreddit }}</a>
+	    <b>Sub-reddit: </b><a href = "/search?query={{ (with_subreddit(query, result.subreddit))|urlencode }}" title="More stories like this from /r/{{ result.subreddit }}">/r/{{ result.subreddit }}</a>
+	    <small>(<a href = "https://www.reddit.com/r/{{ result.subreddit }}">on reddit</a>)</small>
 	  </div>
 	</div>
       </div>

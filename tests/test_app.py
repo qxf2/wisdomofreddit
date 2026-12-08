@@ -117,6 +117,28 @@ class AppTest(unittest.TestCase):
                         b'"night shift" nurse']:
             self.assertIn(example, page)
 
+    def test_pro_tips_cover_the_filters(self):
+        page = self.client.get('/pro-tips').content
+        for example in [b'subreddit:nursing', b'r/nursing', b'month:2025-12', b'month:2024-06..2025-01',
+                        b'score:&gt;1000', b'score:100..500']:
+            self.assertIn(example, page)
+
+    def test_subreddit_link_searches_again_within_it(self):
+        response = self.client.get('/search?query=lighthouse')
+        self.assertIn(b'href = "/search?query=lighthouse%20subreddit%3AAskReddit"', response.content)
+        # an existing subreddit filter is replaced, not added to
+        response = self.client.get('/search?query=lighthouse+-ship+r%2FAskReddit')
+        self.assertIn(b'href = "/search?query=lighthouse%20-ship%20subreddit%3AAskReddit"',
+                      response.content)
+        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
+            response = self.client.get('/random')
+        self.assertIn(b'href = "/search?query=subreddit%3Achess"', response.content)
+
+    def test_filtered_search_page(self):
+        response = self.client.get('/search?query=chess+OR+lighthouse+subreddit%3AAskReddit')
+        self.assertIn(b'/r/AskReddit', response.content)
+        self.assertNotIn(b'/r/chess', response.content)
+
     def test_random_page_shows_result(self):
         with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
             response = self.client.get('/random')

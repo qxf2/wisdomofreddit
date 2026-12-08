@@ -5,7 +5,7 @@ The JSON search API (#57), used by the new UI (#59) and open to outside tools.
     GET /api/stories/{id}                      one story in full
 
 The query syntax is the search box's (query_parser): words, "phrases",
--exclusions, OR and NOT. FastAPI documents both endpoints at /docs.
+-exclusions, OR, NOT, and the filters subreddit:, month: and score: (#48). FastAPI documents both endpoints at /docs.
 """
 
 import logging
@@ -35,7 +35,9 @@ class ParsedQuery(BaseModel):
     any_of: list[list[str]] = Field(description='Groups joined by OR: a story needs one of each')
     excluded: list[str] = Field(description='Words and phrases a story must not contain')
     filters: dict[str, str] = Field(default_factory=dict,
-                                    description='Filters such as subreddit or month')
+                                    description='Filters as given, normalised: subreddit '
+                                                '(comma separated), month (YYYY-MM or a range '
+                                                'YYYY-MM..YYYY-MM), score (>=N, <=N, N or N..M)')
 
 
 class Story(BaseModel):
@@ -101,7 +103,7 @@ def api_search(q: str = Query(..., max_length=MAX_QUERY_CHARS,
                per_page: int = Query(10, ge=1, le=MAX_PER_PAGE)):
     "Search stories. Results are ranked best first; page through them with page and per_page."
     parsed = parse_query(q)
-    if parsed.empty:
+    if parsed.empty and not parsed.filters:
         raise HTTPException(400, 'The query has no words to search for. Try a word or a '
                                  '"quoted phrase".')
     try:

@@ -45,6 +45,9 @@ The site also has a JSON API ([#57](https://github.com/qxf2/wisdomofreddit/issue
   A query with nothing to search for (empty, or only punctuation) gets a 400, and a missing or out-of-range parameter gets a 422. Both come with a readable `detail` message.
 - `GET /api/stories/{id}` returns one story in full (the same fields plus `body`), or a 404.
 
+Searches can be narrowed with filters anywhere in the query ([#48](https://github.com/qxf2/wisdomofreddit/issues/48)): `subreddit:nursing` (or `r/nursing`), `month:2025-12`, `month:2025`, `month:2024-06..2025-01`, `score:>1000`, `score:100..500`.
+The pro tips page explains them. The keyword side filters in SQLite, and the vector side filters inside Jammi, which keeps subreddit, month and score next to each story id.
+
 To try the larger tester sample instead, get `sample_scored.db` from Drive ([#15](https://github.com/qxf2/wisdomofreddit/issues/15)) and put it in `./data`.
 It has 2,000 comments, of which 602 are stories (about 4 minutes to encode):
 
@@ -135,7 +138,8 @@ Testers can ask for `sample_comments.db` and `sample_scored.db` on Drive (see [#
    Run it again after each new month. It only adds stories that are not indexed yet.
    - `data/search/search.db` holds the stories and the FTS5 keyword index.
    - `data/search/vectors.parquet` holds one `all-MiniLM-L6-v2` vector (512 tokens) per story. Vectors are only computed once.
-   - `data/search/jammi/` is the Jammi vector store over the story ids. It is rebuilt from `vectors.parquet` when vectors are added, because Jammi's `import_embeddings` replaces the table instead of appending.
+   - `data/search/jammi/` is the Jammi vector store over the story ids, with each story's subreddit, month and score for filtering. It is rebuilt from `vectors.parquet` when vectors are added, because Jammi's `import_embeddings` replaces the table instead of appending.
+     A store built before the filters (#48) is rebuilt once the next time you run the command. Until then, filters still work, but the vector side may miss stories from small subreddits.
 
    Encoding is slow on a laptop CPU (about 0.5 s a story), so encode a full month on the GPU box.
    Install `sentence-transformers` there and run the same command; the script uses it when it is installed.

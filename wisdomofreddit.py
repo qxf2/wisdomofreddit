@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 
 import search_api
 import story_search
+from query_parser import with_subreddit
 
 DEFAULT_LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),'logs','wisdomofreddit.log')
 LOG_FORMAT = '%(asctime)s %(levelname)s %(name)s: %(message)s'
@@ -58,6 +59,7 @@ app = FastAPI(title='Wisdom of reddit',
               description='Search long, high quality reddit comments that tell a story.')
 app.mount('/static', StaticFiles(directory=os.path.join(CURRENT_DIR,'static')), name='static')
 templates = Jinja2Templates(directory=os.path.join(CURRENT_DIR,'templates'))
+templates.env.globals['with_subreddit'] = with_subreddit
 app.include_router(search_api.router)
 
 

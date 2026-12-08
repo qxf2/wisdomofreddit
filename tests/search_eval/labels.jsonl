@@ -242,6 +242,16 @@
 {"id": "nv4e9vz", "judge": "jev", "model": "jev-1.14.0", "p": 0.58, "query": "\"my first kiss\"", "relevant": true}
 {"id": "nve5fvz", "judge": "jev", "model": "jev-1.14.0", "p": 0.88, "query": "\"my first kiss\"", "relevant": true}
 {"id": "nwwc4nl", "judge": "jev", "model": "jev-1.14.0", "p": 0.31, "query": "\"my first kiss\"", "relevant": false}
+{"id": "nronhjz", "judge": "jev", "model": "jev-1.14.0", "p": 0.81, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "ns8cwz7", "judge": "jev", "model": "jev-1.14.0", "p": 0.47, "query": "\"my students\" r/Teachers", "relevant": false}
+{"id": "ns8guys", "judge": "jev", "model": "jev-1.14.0", "p": 0.66, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "nslcdnc", "judge": "jev", "model": "jev-1.14.0", "p": 0.45, "query": "\"my students\" r/Teachers", "relevant": false}
+{"id": "nstvdel", "judge": "jev", "model": "jev-1.14.0", "p": 0.74, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "nstvpu0", "judge": "jev", "model": "jev-1.14.0", "p": 0.54, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "ntfbn1f", "judge": "jev", "model": "jev-1.14.0", "p": 0.78, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "ntfn2ch", "judge": "jev", "model": "jev-1.14.0", "p": 0.69, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "nuyh51y", "judge": "jev", "model": "jev-1.14.0", "p": 0.82, "query": "\"my students\" r/Teachers", "relevant": true}
+{"id": "nw8m2qw", "judge": "jev", "model": "jev-1.14.0", "p": 0.67, "query": "\"my students\" r/Teachers", "relevant": true}
 {"id": "ns27y3m", "judge": "jev", "model": "jev-1.14.0", "p": 0.9, "query": "\"nearly died\"", "relevant": true}
 {"id": "nsfexwh", "judge": "jev", "model": "jev-1.14.0", "p": 0.89, "query": "\"nearly died\"", "relevant": true}
 {"id": "nsosb1f", "judge": "jev", "model": "jev-1.14.0", "p": 0.34, "query": "\"nearly died\"", "relevant": false}
@@ -659,6 +669,26 @@
 {"id": "nw27nul", "judge": "jev", "model": "jev-1.14.0", "p": 0.29, "query": "getting lost in a foreign country", "relevant": false}
 {"id": "nw6f9zc", "judge": "jev", "model": "jev-1.14.0", "p": 0.18, "query": "getting lost in a foreign country", "relevant": false}
 {"id": "nwn6mth", "judge": "jev", "model": "jev-1.14.0", "p": 0.19, "query": "getting lost in a foreign country", "relevant": false}
+{"id": "nrr1ah0", "judge": "jev", "model": "jev-1.14.0", "p": 0.5, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nrtriwx", "judge": "jev", "model": "jev-1.14.0", "p": 0.89, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nslok3m", "judge": "jev", "model": "jev-1.14.0", "p": 0.88, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nsmc35i", "judge": "jev", "model": "jev-1.14.0", "p": 0.91, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nu0ix2p", "judge": "jev", "model": "jev-1.14.0", "p": 0.81, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nukobig", "judge": "jev", "model": "jev-1.14.0", "p": 0.39, "query": "ghost story subreddit:AskReddit", "relevant": false}
+{"id": "nuy9wej", "judge": "jev", "model": "jev-1.14.0", "p": 0.83, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nv5u55u", "judge": "jev", "model": "jev-1.14.0", "p": 0.73, "query": "ghost story subreddit:AskReddit", "relevant": true}
+{"id": "nvnhh71", "judge": "jev", "model": "jev-1.14.0", "p": 0.29, "query": "ghost story subreddit:AskReddit", "relevant": false}
+{"id": "nw2wbpx", "judge": "jev", "model": "jev-1.14.0", "p": 0.2, "query": "ghost story subreddit:AskReddit", "relevant": false}
+{"id": "nrmkgfz", "judge": "jev", "model": "jev-1.14.0", "p": 0.42, "query": "grandmother recipe subreddit:Cooking", "relevant": false}
+{"id": "nsvk0ah", "judge": "jev", "model": "jev-1.14.0", "p": 0.86, "query": "grandmother recipe subreddit:Cooking", "relevant": true}
+{"id": "nu5r0ir", "judge": "jev", "model": "jev-1.14.0", "p": 0.72, "query": "grandmother recipe subreddit:Cooking", "relevant": true}
+{"id": "nu7kpte", "judge": "jev", "model": "jev-1.14.0", "p": 0.69, "query": "grandmother recipe subreddit:Cooking", "relevant": true}
+{"id": "nuc2wch", "judge": "jev", "model": "jev-1.14.0", "p": 0.55, "query": "grandmother recipe subreddit:Cooking", "relevant": true}
+{"id": "nup4c0l", "judge": "jev", "model": "jev-1.14.0", "p": 0.47, "query": "grandmother recipe subreddit:Cooking", "relevant": false}
+{"id": "nvewy1r", "judge": "jev", "model": "jev-1.14.0", "p": 0.22, "query": "grandmother recipe subreddit:Cooking", "relevant": false}
+{"id": "nwguzc0", "judge": "jev", "model": "jev-1.14.0", "p": 0.27, "query": "grandmother recipe subreddit:Cooking", "relevant": false}
+{"id": "nwhlsuo", "judge": "jev", "model": "jev-1.14.0", "p": 0.46, "query": "grandmother recipe subreddit:Cooking", "relevant": false}
+{"id": "nwo9mq2", "judge": "jev", "model": "jev-1.14.0", "p": 0.15, "query": "grandmother recipe subreddit:Cooking", "relevant": false}
 {"id": "nrsb528", "judge": "jev", "model": "jev-1.14.0", "p": 0.43, "query": "harry potter", "relevant": false}
 {"id": "ntedo6m", "judge": "jev", "model": "jev-1.14.0", "p": 0.21, "query": "harry potter", "relevant": false}
 {"id": "nti199x", "judge": "jev", "model": "jev-1.14.0", "p": 0.6, "query": "harry potter", "relevant": true}
@@ -681,6 +711,16 @@
 {"id": "nujwph4", "judge": "jev", "model": "jev-1.14.0", "p": 0.07, "query": "kasparov", "relevant": false}
 {"id": "nv913mw", "judge": "jev", "model": "jev-1.14.0", "p": 0.05, "query": "kasparov", "relevant": false}
 {"id": "nvztfrf", "judge": "jev", "model": "jev-1.14.0", "p": 0.05, "query": "kasparov", "relevant": false}
+{"id": "nsev1if", "judge": "jev", "model": "jev-1.14.0", "p": 0.77, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nsx68jg", "judge": "jev", "model": "jev-1.14.0", "p": 0.17, "query": "night shift subreddit:nursing", "relevant": false}
+{"id": "nta83tl", "judge": "jev", "model": "jev-1.14.0", "p": 0.73, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nurohsk", "judge": "jev", "model": "jev-1.14.0", "p": 0.76, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nv0ul7x", "judge": "jev", "model": "jev-1.14.0", "p": 0.9, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nv6p4r2", "judge": "jev", "model": "jev-1.14.0", "p": 0.87, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nvw1fev", "judge": "jev", "model": "jev-1.14.0", "p": 0.55, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nw0rj7a", "judge": "jev", "model": "jev-1.14.0", "p": 0.85, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nw4cwi0", "judge": "jev", "model": "jev-1.14.0", "p": 0.76, "query": "night shift subreddit:nursing", "relevant": true}
+{"id": "nwf1g8q", "judge": "jev", "model": "jev-1.14.0", "p": 0.75, "query": "night shift subreddit:nursing", "relevant": true}
 {"id": "nrp8tn4", "judge": "jev", "model": "jev-1.14.0", "p": 0.11, "query": "north korea", "relevant": false}
 {"id": "nrpoii9", "judge": "jev", "model": "jev-1.14.0", "p": 0.05, "query": "north korea", "relevant": false}
 {"id": "nrw8oqh", "judge": "jev", "model": "jev-1.14.0", "p": 0.25, "query": "north korea", "relevant": false}
@@ -847,6 +887,16 @@
 {"id": "nwp55ot", "judge": "jev", "model": "jev-1.14.0", "p": 0.68, "query": "wedding DJ", "relevant": true}
 {"id": "nwshl3m", "judge": "jev", "model": "jev-1.14.0", "p": 0.04, "query": "wedding DJ", "relevant": false}
 {"id": "nwvcv29", "judge": "jev", "model": "jev-1.14.0", "p": 0.33, "query": "wedding DJ", "relevant": false}
+{"id": "nrqw0ly", "judge": "jev", "model": "jev-1.14.0", "p": 0.64, "query": "wedding disaster month:2025-12", "relevant": true}
+{"id": "nsuz54q", "judge": "jev", "model": "jev-1.14.0", "p": 0.53, "query": "wedding disaster month:2025-12", "relevant": true}
+{"id": "nte7ays", "judge": "jev", "model": "jev-1.14.0", "p": 0.3, "query": "wedding disaster month:2025-12", "relevant": false}
+{"id": "nu4hvvi", "judge": "jev", "model": "jev-1.14.0", "p": 0.3, "query": "wedding disaster month:2025-12", "relevant": false}
+{"id": "nup3nzf", "judge": "jev", "model": "jev-1.14.0", "p": 0.03, "query": "wedding disaster month:2025-12", "relevant": false}
+{"id": "nvfv02i", "judge": "jev", "model": "jev-1.14.0", "p": 0.21, "query": "wedding disaster month:2025-12", "relevant": false}
+{"id": "nvobtro", "judge": "jev", "model": "jev-1.14.0", "p": 0.58, "query": "wedding disaster month:2025-12", "relevant": true}
+{"id": "nwchycv", "judge": "jev", "model": "jev-1.14.0", "p": 0.13, "query": "wedding disaster month:2025-12", "relevant": false}
+{"id": "nwulbcu", "judge": "jev", "model": "jev-1.14.0", "p": 0.39, "query": "wedding disaster month:2025-12", "relevant": false}
+{"id": "nwwmh8s", "judge": "jev", "model": "jev-1.14.0", "p": 0.17, "query": "wedding disaster month:2025-12", "relevant": false}
 {"id": "nrx3pgl", "judge": "claude", "query": "what a night shift nurse sees", "relevant": false, "source": "#31"}
 {"id": "nrx3pgl", "judge": "jev", "model": "jev-1.14.0", "p": 0.08, "query": "what a night shift nurse sees", "relevant": false}
 {"id": "ns49xof", "judge": "claude", "query": "what a night shift nurse sees", "relevant": false, "source": "#31"}
@@ -932,6 +982,16 @@
 {"id": "nwovyi1", "judge": "jev", "model": "jev-1.14.0", "p": 0.6, "query": "what it feels like to survive a car crash", "relevant": true}
 {"id": "nwphs97", "judge": "jev", "model": "jev-1.14.0", "p": 0.22, "query": "what it feels like to survive a car crash", "relevant": false}
 {"id": "nwq7aiu", "judge": "jev", "model": "jev-1.14.0", "p": 0.71, "query": "what it feels like to survive a car crash", "relevant": true}
+{"id": "ns0jp05", "judge": "jev", "model": "jev-1.14.0", "p": 0.12, "query": "worst boss score:>1000", "relevant": false}
+{"id": "nsv4akl", "judge": "jev", "model": "jev-1.14.0", "p": 0.47, "query": "worst boss score:>1000", "relevant": false}
+{"id": "ntip7rp", "judge": "jev", "model": "jev-1.14.0", "p": 0.3, "query": "worst boss score:>1000", "relevant": false}
+{"id": "ntqalay", "judge": "jev", "model": "jev-1.14.0", "p": 0.6, "query": "worst boss score:>1000", "relevant": true}
+{"id": "nuktul8", "judge": "jev", "model": "jev-1.14.0", "p": 0.71, "query": "worst boss score:>1000", "relevant": true}
+{"id": "nul7o8k", "judge": "jev", "model": "jev-1.14.0", "p": 0.66, "query": "worst boss score:>1000", "relevant": true}
+{"id": "nut9699", "judge": "jev", "model": "jev-1.14.0", "p": 0.54, "query": "worst boss score:>1000", "relevant": true}
+{"id": "nux4gwo", "judge": "jev", "model": "jev-1.14.0", "p": 0.42, "query": "worst boss score:>1000", "relevant": false}
+{"id": "nuxin3c", "judge": "jev", "model": "jev-1.14.0", "p": 0.66, "query": "worst boss score:>1000", "relevant": true}
+{"id": "nwwatw0", "judge": "jev", "model": "jev-1.14.0", "p": 0.3, "query": "worst boss score:>1000", "relevant": false}
 {"id": "nrppcxu", "judge": "claude", "query": "worst job interview ever", "relevant": true, "source": "#31"}
 {"id": "nrppcxu", "judge": "jev", "model": "jev-1.14.0", "p": 0.54, "query": "worst job interview ever", "relevant": true}
 {"id": "nrquipl", "judge": "claude", "query": "worst job interview ever", "relevant": false, "source": "#31"}
