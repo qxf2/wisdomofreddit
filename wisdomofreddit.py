@@ -1,15 +1,19 @@
 """
-wisdomofreddit is a search app for high quality reddit comments
+wisdomofreddit is a search app for high quality reddit comments.
+
+A FastAPI app (#33). Run it locally with `python wisdomofreddit.py`, or with
+`uvicorn wisdomofreddit:app --port 6464`. The API docs are at /docs.
 """
 
-from flask import Flask
-from flask import render_template
-from flask import request
-from flask import redirect, url_for
-import os,csv,re,random,sqlite3
+import os,random,sqlite3
 import logging
 from logging.handlers import RotatingFileHandler
-from ast import literal_eval
+
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
 import story_search
 
 DEFAULT_LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),'logs','wisdomofreddit.log')
@@ -42,20 +46,32 @@ def setup_logging(log_file=None):
 
 
 setup_logging()
-app = Flask(__name__)
+
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 SEARCH_DIR = os.environ.get('WOR_SEARCH_DIR', story_search.DEFAULT_DIR)
+PRACTICE_DB = os.path.join(CURRENT_DIR,'tmp','wisdomofreddit.db')
+
+app = FastAPI(title='Wisdom of reddit',
+              description='Search long, high quality reddit comments that tell a story.')
+app.mount('/static', StaticFiles(directory=os.path.join(CURRENT_DIR,'static')), name='static')
+templates = Jinja2Templates(directory=os.path.join(CURRENT_DIR,'templates'))
+
+PAGES = 'pages'
+PRACTICE = 'QA practice pages'
+
+
+def render(request, template, **context):
+    "Render a Jinja2 template from templates/"
+    return templates.TemplateResponse(request, template, context)
 
 
 def get_random_query():
     "Return a random query"
-    query = "Kasparov"
-    random_query_file = os.path.join(os.path.dirname(__file__),'random_queries.txt')
+    random_query_file = os.path.join(CURRENT_DIR,'random_queries.txt')
     with open(random_query_file,'r') as fp:
-        lines = fp.readlines()
-        query = random.choice(lines)
-        query = query.strip()
+        lines = [line.strip() for line in fp if line.strip()]
 
-    return query
+    return random.choice(lines) if lines else "Kasparov"
 
 
 def search_comments(query):
@@ -70,156 +86,139 @@ def search_comments(query):
     return all_results
 
 
-@app.route("/")
-def index_page():
+def practice_comments(new_comment=None):
+    "All (name, comment) rows of the QA practice db, after adding new_comment if given"
+    connection_obj = sqlite3.connect(PRACTICE_DB)
+    try:
+        cursor_obj = connection_obj.cursor()
+        if new_comment is not None:
+            # FYI the comments table has already been created in the DB
+            cursor_obj.execute("INSERT INTO comments VALUES (?,?)",new_comment)
+            connection_obj.commit()
+        return cursor_obj.execute("SELECT * FROM comments").fetchall()
+    finally:
+        connection_obj.close()
+
+
+# Sync (def) routes run in FastAPI's thread pool, so a slow search does not
+# block other requests.
+
+@app.get("/", response_class=HTMLResponse, tags=[PAGES])
+def index_page(request: Request):
     "The search page"
-    return render_template('index.html')
+    return render(request,'index.html')
 
 
-@app.route("/search")
-def search():
-    "Return relevant comments"
-    query = request.args.get('query')
+@app.get("/search", response_class=HTMLResponse, tags=[PAGES])
+def search(request: Request, query: str = ''):
+    "Stories that match the query. An empty query shows a random story."
     if query.strip() == "":
-        return return_random_prompt()
-    else:
-        results = search_comments(query)
-        return render_template('results.html', query=query, results=results)
+        return return_random_prompt(request)
+    results = search_comments(query)
+    return render(request,'results.html',query=query,results=results)
 
 
-@app.route("/random")
-def return_random_prompt():
-    "Return a random comment"
+@app.get("/random", response_class=HTMLResponse, tags=[PAGES])
+def return_random_prompt(request: Request):
+    "A story for a random query"
     results = []
     for _ in range(10):
         results = search_comments(get_random_query())
         if results:
             break
 
-    return render_template('random.html', results=results)
+    return render(request,'random.html',results=results)
 
 
-@app.route("/about")
-def about():
-    "The about page"
-    return render_template('about.html')
+def static_page(path, template, doc):
+    "Add a GET route that just renders a template"
+    def page(request: Request):
+        return render(request,template)
+    page.__doc__ = doc
+    page.__name__ = template.split('/')[-1].replace('.html','').replace('-','_')
+    app.get(path, response_class=HTMLResponse, tags=[PAGES])(page)
 
 
-@app.route("/why")
-def why():
-    "The why page"
-    return render_template('why.html')
+static_page("/about",'about.html',"The about page")
+static_page("/why",'why.html',"The why page")
+static_page("/uses",'uses.html',"The uses page")
+static_page("/pro-tips",'pro-tips.html',"The pro-tips page")
+static_page("/examples",'examples.html',"The examples page")
+static_page("/blog",'blog.html',"The blog")
+static_page("/blogposts/real-scary-creepy-paranormal-stories",
+            'blogposts/real-scary-creepy-paranormal-stories.html',"Paranormal stories")
+static_page("/blogposts/mundane-coincidence-stories",
+            'blogposts/mundane-coincidence-stories.html',"Mundane coincidences")
 
 
-@app.route("/uses")
-def use_cases():
-    "The uses page"
-    return render_template('uses.html')
+# ---- Pages for practising bug reports (QA training). Keep their bugs as they are.
+
+@app.get('/api-tutorial-main', response_class=HTMLResponse, tags=[PRACTICE])
+def api_tutorial_main(request: Request):
+    "Api Tutorial main page: its form posts a name and comments to /api-tutorial-redirect"
+    return render(request,'api-tutorial-main.html')
 
 
-@app.route("/pro-tips")
-def pro_tips():
-    "The pro-tips page"
-    return render_template('pro-tips.html')
+@app.get('/api-tutorial-redirect', response_class=HTMLResponse, tags=[PRACTICE])
+def api_tutorial_redirect(request: Request):
+    "Api Tutorial Redirect page: displays all the names and comments"
+    return render(request,'api-tutorial-redirect.html',results=practice_comments())
 
 
-@app.route("/examples")
-def examples():
-    "The examples page"
-    return render_template('examples.html')
+@app.post('/api-tutorial-redirect', response_class=HTMLResponse, tags=[PRACTICE])
+def api_tutorial_redirect_post(request: Request, submitname: str = Form(...),
+                               submitcomments: str = Form(...)):
+    "Api Tutorial Redirect page: saves the name and comments and displays all of them"
+    results = practice_comments([submitname,submitcomments])
+    return render(request,'api-tutorial-redirect.html',results=results)
 
 
-@app.route("/blog")
-def blog():
-    "The blog"
-    return render_template('blog.html')
-
-
-@app.route("/blogposts/real-scary-creepy-paranormal-stories")
-def paranormal():
-    "Paranormal stories"
-    return render_template('blogposts/real-scary-creepy-paranormal-stories.html')
-
-
-@app.route("/blogposts/mundane-coincidence-stories")
-def mundane_coincidences():
-    "Mundane coincidences"
-    return render_template('blogposts/mundane-coincidence-stories.html')
-
-
-@app.route('/api-tutorial-main')
-def api_tutorial_main():
-    "Api Tutorial main page- If method is post redirect to api tutorial redirect with name and comments"        
-    return render_template('api-tutorial-main.html')
-        
-
-@app.route('/api-tutorial-redirect',methods=['GET','POST'])
-def api_tutorial_redirect():
-    "Api Tutorial Redirect page- Saves the name and comments and displays all the name and comments"
-    db_file = os.path.join(os.path.dirname(__file__),'tmp','wisdomofreddit.db') #Create a variabe as db_file to create the DB file in the temp directory
-    connection_obj = sqlite3.connect(db_file) #Connect to the db
-    cursor_obj = connection_obj.cursor()
-    if request.method == 'POST':
-        user_name = request.form['submitname']
-        user_comments = request.form['submitcomments']
-        value = [user_name,user_comments]
-        cursor_obj.execute("INSERT INTO comments VALUES (?,?)",value) #Insert values into the table. FYI comments table has already been created in the DB
-        connection_obj.commit() #Save the changes
-    results = cursor_obj.execute("SELECT * FROM comments") #Hold all the name and comments in a variable
-    
-    return render_template('api-tutorial-redirect.html', results=results.fetchall())
-
-
-@app.route('/trial-page-bug')
-def trial_page_bug():
+@app.get('/trial-page-bug', response_class=HTMLResponse, tags=[PRACTICE])
+def trial_page_bug(request: Request):
     "Trial page for practicing bug reports"
-    return render_template('trial_page_bug.html')
+    return render(request,'trial_page_bug.html')
 
 
-@app.route('/trial-redirect-page-bug',methods=['GET','POST'])
-def trial_redirect_page_bug():
+@app.get('/trial-redirect-page-bug', response_class=HTMLResponse, tags=[PRACTICE])
+@app.post('/trial-redirect-page-bug', response_class=HTMLResponse, tags=[PRACTICE])
+def trial_redirect_page_bug(request: Request):
     "Trial redirects page specifies there is no validation for login"
-    return render_template('trial_redirect_page_bug.html')
+    return render(request,'trial_redirect_page_bug.html')
 
 
-@app.route('/retrieve-wrong-data')
-def retrieve_wrong_data():
-    "Trial page for practicing bug reports redirect with name and comments"        
-    return render_template('retrieve_wrong_data.html')
-        
-
-@app.route('/retrieve-wrong-data-redirect-page',methods=['GET','POST'])
-def retrieve_wrong_data_redirect_page():
-    "Trial redirects page specifies that retieved username and comments are not correct"
-    db_file = os.path.join(os.path.dirname(__file__),'tmp','wisdomofreddit.db') #Create a variabe as db_file to create the DB file in the temp directory
-    connection_obj = sqlite3.connect(db_file) #Connect to the db
-    cursor_obj = connection_obj.cursor()
-    results = cursor_obj.execute("SELECT * FROM comments") #Hold all the name and comments in a variable
-    
-    return render_template('retrieve_wrong_data_redirect_page.html', results=results.fetchall())
+@app.get('/retrieve-wrong-data', response_class=HTMLResponse, tags=[PRACTICE])
+def retrieve_wrong_data(request: Request):
+    "Trial page for practicing bug reports redirect with name and comments"
+    return render(request,'retrieve_wrong_data.html')
 
 
-@app.route('/no-response')
-def no_response():
+@app.get('/retrieve-wrong-data-redirect-page', response_class=HTMLResponse, tags=[PRACTICE])
+@app.post('/retrieve-wrong-data-redirect-page', response_class=HTMLResponse, tags=[PRACTICE])
+def retrieve_wrong_data_redirect_page(request: Request):
+    "Trial redirects page specifies that retrieved username and comments are not correct"
+    return render(request,'retrieve_wrong_data_redirect_page.html',results=practice_comments())
+
+
+@app.get('/no-response', response_class=HTMLResponse, tags=[PRACTICE])
+def no_response(request: Request):
     "Trial page for practicing bug reports of no response"
-    return render_template('no_response.html')
+    return render(request,'no_response.html')
 
 
-@app.route('/no-response-page-bug',methods=['GET','POST'])
-def no_response_page_bug():
+@app.get('/no-response-page-bug', response_class=HTMLResponse, tags=[PRACTICE])
+@app.post('/no-response-page-bug', response_class=HTMLResponse, tags=[PRACTICE])
+def no_response_page_bug(request: Request):
     "Trial page with no response after clicking the button"
-    return render_template('no_response_page_bug.html')
+    return render(request,'no_response_page_bug.html')
 
 
-@app.route('/click-button-bug')
-def click_button_bug():
+@app.get('/click-button-bug', response_class=HTMLResponse, tags=[PRACTICE])
+def click_button_bug(request: Request):
     "Trial page specifies no response after clicking the login button"
-    return render_template('click_button_bug.html')
-
-           
-
+    return render(request,'click_button_bug.html')
 
 
 #---START
 if __name__=='__main__':
-    app.run(host='0.0.0.0',port=6464)
+    import uvicorn
+    uvicorn.run(app,host='0.0.0.0',port=int(os.environ.get('WOR_PORT','6464')))

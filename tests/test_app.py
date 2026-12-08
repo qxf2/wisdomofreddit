@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from fastapi.testclient import TestClient
 from whoosh import index
 
 # Keep test runs out of the real log file. Set before the app is imported.
@@ -82,7 +83,7 @@ class AppTest(unittest.TestCase):
         patcher = mock.patch.object(wisdomofreddit, 'SEARCH_DIR', search_dir)
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.client = wisdomofreddit.app.test_client()
+        self.client = TestClient(wisdomofreddit.app)
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -95,7 +96,7 @@ class AppTest(unittest.TestCase):
     def test_search_page_shows_result(self):
         response = self.client.get('/search?query=lighthouse')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'/r/AskReddit', response.data)
+        self.assertIn(b'/r/AskReddit', response.content)
 
     def test_related_stories_get_a_note(self):
         related = story_search.Results([{'comment': 'A sad sailor story', 'url': 'u',
@@ -103,13 +104,13 @@ class AppTest(unittest.TestCase):
         related.related = True
         with mock.patch.object(story_search, 'search', return_value=related):
             response = self.client.get('/search?query=%22a+sad+sailor%22')
-        self.assertIn(b'No exact matches for', response.data)
-        self.assertIn(b'Related stories', response.data)
+        self.assertIn(b'No exact matches for', response.content)
+        self.assertIn(b'Related stories', response.content)
         response = self.client.get('/search?query=lighthouse')
-        self.assertNotIn(b'No exact matches', response.data)
+        self.assertNotIn(b'No exact matches', response.content)
 
     def test_pro_tips_cover_the_query_syntax(self):
-        page = self.client.get('/pro-tips').data
+        page = self.client.get('/pro-tips').content
         self.assertNotIn(b"Don't use sentences", page)
         for example in [b'dentist -kids', b'chess NOT tournament', b'dog OR cat rescue',
                         b'"night shift" nurse']:
@@ -119,7 +120,7 @@ class AppTest(unittest.TestCase):
         with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
             response = self.client.get('/random')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'/r/chess', response.data)
+        self.assertIn(b'/r/chess', response.content)
 
     def test_random_page_gives_up_when_nothing_matches(self):
         with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='zzzz'):
@@ -137,6 +138,50 @@ class AppTest(unittest.TestCase):
         for page in pages:
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
+
+
+class FastAPITest(unittest.TestCase):
+    "Things that changed or could break in the move from Flask to FastAPI (#33)"
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        practice_db = os.path.join(self.tmp, 'practice.db')
+        shutil.copy(wisdomofreddit.PRACTICE_DB, practice_db)
+        patcher = mock.patch.object(wisdomofreddit, 'PRACTICE_DB', practice_db)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client = TestClient(wisdomofreddit.app)
+
+    def test_docs_and_openapi_load(self):
+        self.assertEqual(self.client.get('/docs').status_code, 200)
+        paths = self.client.get('/openapi.json').json()['paths']
+        self.assertIn('/search', paths)
+
+    def test_static_files_are_served(self):
+        response = self.client.get('/static/css/wor_style.css')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('text/css', response.headers['content-type'])
+
+    def test_search_without_query_shows_a_random_story(self):
+        with mock.patch.object(wisdomofreddit, 'search_comments', return_value=[]) as search:
+            self.assertEqual(self.client.get('/search').status_code, 200)
+            self.assertEqual(self.client.get('/search?query=+').status_code, 200)
+        self.assertTrue(search.called)
+
+    def test_api_tutorial_form_post_saves_the_comment(self):
+        response = self.client.post('/api-tutorial-redirect',
+                                    data={'submitname': 'Tess', 'submitcomments': 'Hello <b>'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Tess', response.content)
+        self.assertIn(b'Hello &lt;b&gt;', response.content)   # still autoescaped
+        self.assertIn(b'Tess', self.client.get('/api-tutorial-redirect').content)
+
+    def test_practice_pages_accept_post(self):
+        for page in ['/trial-redirect-page-bug', '/retrieve-wrong-data-redirect-page',
+                     '/no-response-page-bug']:
+            with self.subTest(page=page):
+                self.assertEqual(self.client.post(page).status_code, 200)
 
 
 class LoggingTest(unittest.TestCase):
