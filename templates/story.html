@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }}: a story from r/{{ story.subreddit }} · Wisdom of reddit{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+{% block head %}<link rel="canonical" href="/story/{{ story.id }}">{% endblock %}
+{% block content %}
+<article class="story">
+  {% if back_query %}
+  <a class="back" href="/search?query={{ back_query|q }}">← Back to results for “{{ back_query }}”</a>
+  {% else %}
+  <a class="back" href="/">← Search stories</a>
+  {% endif %}
+  <ul class="meta">
+    <li><a href="/search?query={{ ('r/' ~ story.subreddit)|q }}">r/{{ story.subreddit }}</a></li>
+    <li>{{ month_label }}</li>
+    <li>{{ "{:,}".format(story.score) }} points</li>
+  </ul>
+  <h1>“{{ title }}”</h1>
+  <div class="story-body">{{ body_html|safe }}</div>
+  <div class="story-actions">
+    <a class="button" href="{{ story.url }}" rel="nofollow noopener">Read the thread on reddit</a>
+    <a class="button secondary" href="/search?query={{ more_query|q }}">More from r/{{ story.subreddit }}</a>
+    <a class="button secondary" href="/random">Another random story</a>
+  </div>
+</article>
+{% endblock %}

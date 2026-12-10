@@ -6,6 +6,10 @@ Fetch every page of the site from two running copies and compare them (#33).
 For each route it prints the status codes and whether the pages are the same.
 /random picks a random story, so only its status code is compared. Exits with
 1 if any route differs.
+
+Made for the Flask to FastAPI move (#33), when every page had to stay the
+same. After the redesign (#59) the site's own pages differ on purpose; the
+QA practice pages and static files should still match.
 """
 
 import argparse

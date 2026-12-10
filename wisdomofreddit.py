@@ -5,20 +5,23 @@ A FastAPI app (#33). Run it locally with `python wisdomofreddit.py`, or with
 `uvicorn wisdomofreddit:app --port 6464`. The API docs are at /docs.
 """
 
-import os,random,sqlite3
+import datetime,os,random,sqlite3
+from urllib.parse import quote,quote_plus
 import logging
 from logging.handlers import RotatingFileHandler
 
-from fastapi import FastAPI, Form, Request
-from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi import FastAPI, Form, Query, Request
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import search_api
 import story_search
-from query_parser import with_subreddit
+import story_text
+from query_parser import filter_words, parse_query, with_subreddit, without_filters
 
 DEFAULT_LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),'logs','wisdomofreddit.log')
 LOG_FORMAT = '%(asctime)s %(levelname)s %(name)s: %(message)s'
@@ -59,8 +62,17 @@ app = FastAPI(title='Wisdom of reddit',
               description='Search long, high quality reddit comments that tell a story.')
 app.mount('/static', StaticFiles(directory=os.path.join(CURRENT_DIR,'static')), name='static')
 templates = Jinja2Templates(directory=os.path.join(CURRENT_DIR,'templates'))
-templates.env.globals['with_subreddit'] = with_subreddit
+templates.env.filters['q'] = lambda value: quote_plus(str(value))
 app.include_router(search_api.router)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    "A friendly page for unknown URLs; the API and other errors keep FastAPI's JSON"
+    if exc.status_code == 404 and not request.url.path.startswith('/api/') \
+            and 'text/html' in request.headers.get('accept',''):
+        return render(request,'not_found.html',status_code=404)
+    return await http_exception_handler(request,exc)
 
 
 @app.exception_handler(RequestValidationError)
@@ -76,9 +88,12 @@ PAGES = 'pages'
 PRACTICE = 'QA practice pages'
 
 
-def render(request, template, **context):
+def render(request, template, status_code=200, **context):
     "Render a Jinja2 template from templates/"
-    return templates.TemplateResponse(request, template, context)
+    host = request.url.hostname or ''
+    context.setdefault('analytics',host == 'wisdomofreddit.com' or host.endswith('.wisdomofreddit.com'))
+    context.setdefault('year',datetime.date.today().year)
+    return templates.TemplateResponse(request, template, context, status_code=status_code)
 
 
 def get_random_query():
@@ -119,31 +134,131 @@ def practice_comments(new_comment=None):
 # Sync (def) routes run in FastAPI's thread pool, so a slow search does not
 # block other requests.
 
+MONTH_NAMES = ['January','February','March','April','May','June','July','August',
+               'September','October','November','December']
+SCORE_OPTIONS = [('>=100','100+ points'),('>=500','500+ points'),('>=1000','1,000+ points'),
+                 ('>=5000','5,000+ points')]
+_index_info = {}
+
+
+def month_label(month):
+    "'2025-12' -> 'December 2025'; ranges and other values are returned as they are"
+    try:
+        year, number = month.split('-')
+        return '%s %s' % (MONTH_NAMES[int(number)-1],year)
+    except (ValueError,IndexError,AttributeError):
+        return month or ''
+
+
+def index_info():
+    "(number of stories, months newest first) in the search index, cached until it changes"
+    db = os.path.join(SEARCH_DIR,'search.db')
+    try:
+        stamp = os.path.getmtime(db)
+    except OSError:
+        return 0, []
+    cached = _index_info.get(db)
+    if cached and cached[0] == stamp:
+        return cached[1]
+    con = sqlite3.connect(db)
+    try:
+        count = con.execute('SELECT COUNT(*) FROM stories').fetchone()[0]
+        months = [r[0] for r in con.execute(
+            "SELECT DISTINCT month FROM stories WHERE month != '' ORDER BY month DESC")]
+    except sqlite3.Error:
+        count, months = 0, []
+    finally:
+        con.close()
+    _index_info[db] = (stamp,(count,months))
+    return count, months
+
+
+def search_url(query):
+    return '/search?query=' + quote_plus(query) if query.strip() else '/'
+
+
+def filter_chips(query, filters):
+    "(label, link that removes it) for each active filter"
+    chips = []
+    if 'subreddit' in filters:
+        chips.append((', '.join('r/' + s for s in filters['subreddit'].split(',')),
+                      search_url(without_filters(query,['subreddit']))))
+    if 'month' in filters:
+        chips.append((' to '.join(month_label(m) for m in filters['month'].split('..')),
+                      search_url(without_filters(query,['month']))))
+    if 'score' in filters:
+        score = filters['score']
+        label = (score[2:] + '+ points' if score.startswith('>=') else
+                 'up to ' + score[2:] + ' points' if score.startswith('<=') else score + ' points')
+        chips.append((label,search_url(without_filters(query,['score']))))
+    return chips
+
+
+# Sync (def) routes run in FastAPI's thread pool, so a slow search does not
+# block other requests.
+
 @app.get("/", response_class=HTMLResponse, tags=[PAGES])
 def index_page(request: Request):
-    "The search page"
-    return render(request,'index.html')
+    "The home page: a search box, examples and search tips"
+    return render(request,'index.html',story_count=index_info()[0])
 
 
 @app.get("/search", response_class=HTMLResponse, tags=[PAGES])
-def search(request: Request, query: str = ''):
-    "Stories that match the query. An empty query shows a random story."
+def search(request: Request, query: str = '', page: int = Query(1, ge=1, le=1000),
+           filters: str = '', subreddit: str = '', month: str = '', score: str = ''):
+    """The results page. The results themselves come from /api/search (search.js).
+    The filter form sends filters=1 with subreddit, month and score: they are
+    written into the query as subreddit:/month:/score: words and the browser is
+    sent to the new URL. An empty query goes to a random story."""
+    if filters:
+        words = [without_filters(query)] + filter_words(subreddit,month,score)
+        return RedirectResponse(search_url(' '.join(w for w in words if w)),status_code=303)
     if query.strip() == "":
-        return return_random_prompt(request)
-    results = search_comments(query)
-    return render(request,'results.html',query=query,results=results)
+        return RedirectResponse('/random',status_code=303)
+    described = parse_query(query).filters.describe()
+    months = index_info()[1]
+    month_options = [(m,month_label(m)) for m in months]
+    if described.get('month') and described['month'] not in months:
+        month_options.insert(0,(described['month'],' to '.join(
+            month_label(m) for m in described['month'].split('..'))))
+    score_options = list(SCORE_OPTIONS)
+    if described.get('score') and described['score'] not in dict(SCORE_OPTIONS):
+        score_options.insert(0,(described['score'],filter_chips('',{'score':described['score']})[0][0]))
+    return render(request,'search.html',query=query,page=page,filters=described,
+                  base_query=without_filters(query),chips=filter_chips(query,described),
+                  month_options=month_options,score_options=score_options)
 
 
-@app.get("/random", response_class=HTMLResponse, tags=[PAGES])
-def return_random_prompt(request: Request):
-    "A story for a random query"
-    results = []
+@app.get("/story/{story_id}", response_class=HTMLResponse, tags=[PAGES])
+def story_page(request: Request, story_id: str, q: str = ''):
+    "One story in full. q is the search to go back to."
+    story = story_search.get_story(story_id,search_dir=SEARCH_DIR)
+    if story is None:
+        return render(request,'not_found.html',status_code=404,heading='Story not found',
+                      message='We have no story with this id. It may have been removed from the index.')
+    return render(request,'story.html',story=story,back_query=q.strip(),
+                  title=story_text.title(story['comment']),
+                  description=story_text.title(story['comment'],words=30),
+                  body_html=story_text.to_html(story['comment']),
+                  month_label=month_label(story['month']),
+                  more_query=with_subreddit(q,story['subreddit']) if q.strip() else 'r/' + story['subreddit'])
+
+
+@app.get("/random", tags=[PAGES], response_class=RedirectResponse, status_code=302)
+def return_random_prompt():
+    "A random story: one of the top results for a random query from random_queries.txt"
     for _ in range(10):
         results = search_comments(get_random_query())
         if results:
-            break
+            story = random.choice(results[:10])
+            return RedirectResponse('/story/' + quote(story['id'],safe=''),status_code=302)
+    return RedirectResponse('/',status_code=302)
 
-    return render(request,'random.html',results=results)
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    "Browsers ask for /favicon.ico on every site, the QA practice pages too (#56)"
+    return FileResponse(os.path.join(CURRENT_DIR,'static','favicon.ico'),media_type='image/x-icon')
 
 
 def static_page(path, template, doc):

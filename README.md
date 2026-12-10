@@ -40,6 +40,11 @@ Then it encodes each story for semantic search on your CPU, which takes about a 
 The second command starts the site at http://localhost:6464. Try `dad`, `"my mom"`, `worst job interview ever`, or click Random.
 The API docs are at http://localhost:6464/docs. Set `WOR_PORT` to use another port.
 
+The pages ([#59](https://github.com/qxf2/wisdomofreddit/issues/59)) share `templates/layout.html` and `static/css/site.css` (no CSS framework).
+The results page (`/search?query=...`) is drawn in the browser by `static/js/search.js` from the JSON API below. A story has its own page, `/story/<id>`, and `/random` sends you to a random one.
+Google ads and analytics are only included when the site is served as wisdomofreddit.com, so local runs stay out of the numbers.
+The QA practice pages (`/trial-page-bug` and the like) keep their old look on purpose: they still use `header.html`, `footer.html` and `static/css/wor_style.css`.
+
 The site also has a JSON API ([#57](https://github.com/qxf2/wisdomofreddit/issues/57)), documented at `/docs`:
 - `GET /api/search?q=...&page=1&per_page=10` returns the query as parsed (words, phrases, OR groups, exclusions, filters), the total found (at most 100), and one page of stories (id, snippet, subreddit, month, score, created_utc, permalink).
   A query with nothing to search for (empty, or only punctuation) gets a 400, and a missing or out-of-range parameter gets a 422. Both come with a readable `detail` message.

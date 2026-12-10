@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Wisdom of reddit: real stories from real people, for writers{% endblock %}</title>
+  <meta name="description" content="{% block description %}Search long, upvoted reddit comments that tell a real story. A research tool for writers.{% endblock %}">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/css/site.css?v=3">
+  {% block head %}{% endblock %}
+  {% if analytics %}
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3702865586022351" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-7NJY5XLDFK"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-7NJY5XLDFK');
+  </script>
+  {% endif %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Wisdom of reddit, home">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#9a3412"/><path d="M9 21.5c0-4.2 1.9-7.6 5.3-9.5l1 1.6c-1.9 1.2-2.9 2.7-3.1 4.4h2.3V23H9v-1.5zm8.6 0c0-4.2 1.9-7.6 5.3-9.5l1 1.6c-1.9 1.2-2.9 2.7-3.1 4.4h2.3V23h-5.5v-1.5z" fill="#fff"/></svg>
+      <span>Wisdom of reddit</span>
+    </a>
+    {% block header_search %}{% endblock %}
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        {% for href, label in [('/random', 'Random story'), ('/uses', 'Uses'), ('/pro-tips', 'Search tips'), ('/examples', 'Examples'), ('/blog', 'Blog'), ('/about', 'About')] %}
+        <li><a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <p style="margin:0">&copy; Wisdom of reddit 2015–{{ year }} · made by <a href="https://qxf2.com">Qxf2 Services</a></p>
+    <ul>
+      <li><a href="/why">Why</a></li>
+      <li><a href="/about">About</a></li>
+      <li><a href="/docs">Search API</a></li>
+    </ul>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

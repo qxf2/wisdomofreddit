@@ -1,45 +1,27 @@
-{% include "header.html" %}
-<div class="container toppy">
-  <div class="col-md-10 col-md-offset-1">
-    <blockquote class="blockquote-reverse">
-      The writer is an explorer. Every step is an advance into a new land. <footer>Ralph Waldo Emerson</footer>
-    </blockquote>
-  </div>
-  <div class="col-md-10 col-md-offset-1">
-    <div class="row">
-      <h1>Get more out of Wisdom of reddit</h1>
-      This page will show you how to use Wisdom of reddit like a pro!
-    </div>
-    <div class="row toppy-20">
-      <h3><u>1. Describe the story you want</u></h3>
-      <p class="text-justify">
-	Search understands plain English, so you can type a few keywords or describe the story you are after, the way you would tell a friend. E.g.: <code><a href="/search?query=worst+job+interview+ever">worst job interview ever</a></code> or <code><a href="/search?query=the+moment+I+knew+my+marriage+was+over">the moment I knew my marriage was over</a></code>. Names and exact terms work too: <code><a href="/search?query=bill+gates">bill gates</a></code>.
-      </p>
-    </div>
-    <div class="row toppy-20">
-      <h3><u>2. Use double quotes to search for phrases</u></h3>
-      <p class="text-justify">Put a phrase in double quotes and every result will contain those words, in that order. This is great for profession and place searches. E.g.: <code><a href="/search?query=%22surgeon+here%22">"surgeon here"</a></code> E.g.: <code><a href="/search?query=%22londoner+here%22">"londoner here"</a></code>. Add more words to a phrase to say what the story should be about: <code><a href="/search?query=%22night+shift%22+nurse">"night shift" nurse</a></code>. If nothing contains the phrase exactly, we show related stories instead and say so at the top.</p>
-    </div>
-    <div class="row toppy-20">
-      <h3><u>3. Leave words out, or allow either one</u></h3>
-      <p class="text-justify">Put a minus sign in front of a word (or a quoted phrase) to leave out stories that contain it, or write NOT before it. E.g.: <code><a href="/search?query=dentist+-kids">dentist -kids</a></code>, <code><a href="/search?query=chess+NOT+tournament">chess NOT tournament</a></code>. Write OR between two words to allow either: <code><a href="/search?query=dog+OR+cat+rescue">dog OR cat rescue</a></code>. NOT and OR must be in capitals; in lower case they are ordinary words.</p>
-    </div>
-    <div class="row toppy-20">
-      <h3><u>4. Narrow it down by subreddit, month or score</u></h3>
-      <p class="text-justify">Add a filter anywhere in your search. <code>subreddit:nursing</code> (or <code>r/nursing</code>) keeps stories from one subreddit: <code><a href="/search?query=night+shift+subreddit%3Anursing">night shift subreddit:nursing</a></code>. Add more than one to allow any of them. <code>month:2025-12</code> keeps one month, <code>month:2025</code> a whole year, and <code>month:2024-06..2025-01</code> a range. <code>score:&gt;1000</code> keeps stories with more than 1000 upvotes: <code><a href="/search?query=worst+boss+score%3A%3E1000">worst boss score:&gt;1000</a></code>. You can also use <code>score:&gt;=</code>, <code>score:&lt;</code> or a range like <code>score:100..500</code>. A filter on its own, like <code><a href="/search?query=subreddit%3ATeachers">subreddit:Teachers</a></code>, shows the top stories that pass it. Click the subreddit under any result to search again within that subreddit. A filter we can't read (like <code>month:december</code>) is searched as ordinary words.</p>
-    </div>
-    <div class="row toppy-20">
-      <h3><u>5. Explore the reddit posts and subreddits</u></h3>
-      <p class="text-justify">
-	Every comment exists within a reddit thread. Sometimes the reddit threads are very interesting and relevant. Everytime you read a comment, consider visiting the parent post that contains all comments relevant to that post. Every search result also lists a subreddit. If you are new to reddit, a subreddit is simply an online community (on reddit.com)  interested in a specific topic. Explore the subreddit and see if you would like to become part of that community. Being part of the community is free and you will (usually) be able to post your questions and doubts on the subreddit. 
-      </p>
-    </div>
-    <div class="row toppy-20">
-      <h3><u>6. Check your spelling</u></h3>
-      <p class="text-justify">
-	Version 1.0 does not have spell check yet - sorry.
-      </p>
-    </div>
-  </div>
-{% include "separator_1.html" %}
-{% include "footer.html" %}
+{% extends "layout.html" %}
+{% block title %}Search tips · Wisdom of reddit{% endblock %}
+{% block content %}
+<article class="page">
+  <blockquote><p style="margin:0">The writer is an explorer. Every step is an advance into a new land.</p><footer>Ralph Waldo Emerson</footer></blockquote>
+  <h1>Get more out of Wisdom of reddit</h1>
+  <p>This page will show you how to use Wisdom of reddit like a pro!</p>
+
+  <h2>1. Describe the story you want</h2>
+  <p>Search understands plain English, so you can type a few keywords or describe the story you are after, the way you would tell a friend. E.g.: <a href="/search?query=worst+job+interview+ever"><code>worst job interview ever</code></a> or <a href="/search?query=the+moment+I+knew+my+marriage+was+over"><code>the moment I knew my marriage was over</code></a>. Names and exact terms work too: <a href="/search?query=bill+gates"><code>bill gates</code></a>.</p>
+
+  <h2>2. Use double quotes to search for phrases</h2>
+  <p>Put a phrase in double quotes and every result will contain those words, in that order. This is great for profession and place searches. E.g.: <a href="/search?query=%22surgeon+here%22"><code>"surgeon here"</code></a>, <a href="/search?query=%22londoner+here%22"><code>"londoner here"</code></a>. Add more words to a phrase to say what the story should be about: <a href="/search?query=%22night+shift%22+nurse"><code>"night shift" nurse</code></a>. If nothing contains the phrase exactly, we show related stories instead and say so at the top.</p>
+
+  <h2>3. Leave words out, or allow either one</h2>
+  <p>Put a minus sign in front of a word (or a quoted phrase) to leave out stories that contain it, or write NOT before it. E.g.: <a href="/search?query=dentist+-kids"><code>dentist -kids</code></a>, <a href="/search?query=chess+NOT+tournament"><code>chess NOT tournament</code></a>. Write OR between two words to allow either: <a href="/search?query=dog+OR+cat+rescue"><code>dog OR cat rescue</code></a>. NOT and OR must be in capitals; in lower case they are ordinary words.</p>
+
+  <h2>4. Narrow it down by subreddit, month or score</h2>
+  <p>Add a filter anywhere in your search, or use the filters next to the results. <code>subreddit:nursing</code> (or <code>r/nursing</code>) keeps stories from one subreddit: <a href="/search?query=night+shift+subreddit%3Anursing"><code>night shift subreddit:nursing</code></a>. Add more than one to allow any of them. <code>month:2025-12</code> keeps one month, <code>month:2025</code> a whole year, and <code>month:2024-06..2025-01</code> a range. <code>score:&gt;1000</code> keeps stories with more than 1000 upvotes: <a href="/search?query=worst+boss+score%3A%3E1000"><code>worst boss score:&gt;1000</code></a>. You can also use <code>score:&gt;=</code>, <code>score:&lt;</code> or a range like <code>score:100..500</code>. A filter on its own, like <a href="/search?query=subreddit%3ATeachers"><code>subreddit:Teachers</code></a>, shows the top stories that pass it. Click the subreddit under any result to search again within that subreddit. A filter we can't read (like <code>month:december</code>) is searched as ordinary words.</p>
+
+  <h2>5. Explore the reddit posts and subreddits</h2>
+  <p>Every comment exists within a reddit thread. Sometimes the reddit threads are very interesting and relevant. Every time you read a story, consider visiting the thread on reddit that contains all comments relevant to that post. Every search result also lists a subreddit. If you are new to reddit, a subreddit is simply an online community (on reddit.com) interested in a specific topic. Explore the subreddit and see if you would like to become part of that community. Being part of the community is free and you will (usually) be able to post your questions and doubts on the subreddit.</p>
+
+  <h2>6. Check your spelling</h2>
+  <p>There is no spell check yet - sorry.</p>
+</article>
+{% endblock %}

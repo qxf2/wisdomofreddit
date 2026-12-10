@@ -1,0 +1,70 @@
+{% extends "layout.html" %}
+{% block title %}{{ query }}: Wisdom of reddit{% endblock %}
+{% block description %}Real stories from reddit for “{{ query }}”.{% endblock %}
+{% block head %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block header_search %}{% with input_id='query', placeholder='Search stories' %}{% include "_search_form.html" %}{% endwith %}{% endblock %}
+{% block content %}
+<div class="wrap results-layout">
+  <details class="filters-box" id="filters-box"{% if chips %} data-active="{{ chips|length }}"{% endif %}>
+  <summary><h2 id="filters-title">Filters{% if chips %} ({{ chips|length }}){% endif %}</h2></summary>
+  <script>if (window.matchMedia('(min-width: 641px)').matches) document.getElementById('filters-box').open = true;</script>
+  <form class="filters" action="/search" method="get" aria-labelledby="filters-title">
+    <input type="hidden" name="query" value="{{ base_query }}">
+    <input type="hidden" name="filters" value="1">
+    <label>Subreddit
+      <input name="subreddit" value="{{ filters.subreddit|default('')|replace(',', ', ') }}" placeholder="e.g. nursing" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Month
+      <select name="month">
+        <option value="">Any month</option>
+        {% for value, label in month_options %}
+        <option value="{{ value }}"{% if filters.month == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Score
+      <select name="score">
+        <option value="">Any score</option>
+        {% for value, label in score_options %}
+        <option value="{{ value }}"{% if filters.score == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="button" type="submit">Apply filters</button>
+    <p class="hint">Filters are added to your search, like <code>r/nursing</code> or <code>score:&gt;=500</code>, so you can type them too and share the link.</p>
+  </form>
+  </details>
+
+  <section class="results" aria-labelledby="summary">
+    <div class="summary">
+      <h1 id="summary" aria-live="polite">Searching for {% if '"' in query %}{{ query }}{% else %}“{{ query }}”{% endif %}…</h1>
+      {% if chips %}
+      <ul class="active-filters" aria-label="Active filters">
+        {% for label, href in chips %}
+        <li><a class="chip" href="{{ href }}" aria-label="Remove filter {{ label }}">{{ label }} <span aria-hidden="true">✕</span></a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    <div id="results" data-query="{{ query }}" data-page="{{ page }}" data-per-page="10">
+      <ul class="story-list" aria-hidden="true">
+        <li class="story-card skeleton"></li><li class="story-card skeleton"></li><li class="story-card skeleton"></li>
+      </ul>
+      <noscript><p class="empty">Results need JavaScript. You can still <a href="/api/search?q={{ query|q }}">see them as JSON</a>.</p></noscript>
+    </div>
+    <template id="no-results">
+      <div class="empty">
+        <h2>No stories found</h2>
+        <p style="margin:0">Nothing matched. Some things to try:</p>
+        <ul>
+          <li>Describe the story in plain words instead of exact terms.</li>
+          <li>Remove a filter, a quoted phrase or a <code>-word</code>.</li>
+          <li>Check the spelling. There is no spell check yet.</li>
+        </ul>
+        <p style="margin: 12px 0 0">Or try <a href="/search?query=worst+job+interview+ever">worst job interview ever</a>, <a href="/search?query=%22dentist+here%22">"dentist here"</a> or a <a href="/random">random story</a>.</p>
+      </div>
+    </template>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/search.js?v=4" defer></script>{% endblock %}

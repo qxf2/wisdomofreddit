@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}Not found · Wisdom of reddit{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="page">
+  <h1>{{ heading|default('Page not found') }}</h1>
+  <p>{{ message|default('There is no page at this address.') }} Try a search instead:</p>
+  {% with show_random=True %}{% include "_search_form.html" %}{% endwith %}
+</section>
+{% endblock %}

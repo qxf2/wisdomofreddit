@@ -94,21 +94,116 @@ class AppTest(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]['subreddit'], 'chess')
 
-    def test_search_page_shows_result(self):
-        response = self.client.get('/search?query=lighthouse')
+    def test_search_page_is_a_shell_for_the_api(self):
+        "#59: results are drawn by static/js/search.js from /api/search"
+        response = self.client.get('/search?query=lighthouse&page=2')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'/r/AskReddit', response.content)
+        page = response.content
+        self.assertIn(b'data-query="lighthouse" data-page="2"', page)
+        self.assertIn(b'/static/js/search.js', page)
+        self.assertIn(b'value="lighthouse"', page)                    # search box keeps the query
+        self.assertIn(b'<noscript>', page)
 
-    def test_related_stories_get_a_note(self):
-        related = story_search.Results([{'comment': 'A sad sailor story', 'url': 'u',
-                                          'subreddit': 'AskReddit'}])
-        related.related = True
-        with mock.patch.object(story_search, 'search', return_value=related):
-            response = self.client.get('/search?query=%22a+sad+sailor%22')
-        self.assertIn(b'No exact matches for', response.content)
-        self.assertIn(b'Related stories', response.content)
-        response = self.client.get('/search?query=lighthouse')
-        self.assertNotIn(b'No exact matches', response.content)
+    def test_search_page_escapes_the_query(self):
+        page = self.client.get('/search', params={'query': '"><script>alert(1)</script>'}).content
+        self.assertNotIn(b'<script>alert(1)', page)
+        self.assertIn(b'&#34;&gt;&lt;script&gt;', page)
+
+    def test_empty_search_goes_to_a_random_story(self):
+        response = self.client.get('/search?query=+', follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers['location'], '/random')
+
+    def test_filter_form_writes_filters_into_the_query(self):
+        response = self.client.get('/search', follow_redirects=False, params={
+            'query': 'night shift', 'filters': '1', 'subreddit': 'nursing, r/medicine',
+            'month': '2025-12', 'score': '>=500'})
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers['location'],
+                         '/search?query=night+shift+r%2Fnursing+r%2Fmedicine+month%3A2025-12+score%3A%3E%3D500')
+        # clearing every filter keeps the words; nothing at all goes home
+        response = self.client.get('/search', follow_redirects=False, params={
+            'query': 'night shift', 'filters': '1', 'subreddit': '', 'month': '', 'score': ''})
+        self.assertEqual(response.headers['location'], '/search?query=night+shift')
+        response = self.client.get('/search', follow_redirects=False, params={'query': '', 'filters': '1'})
+        self.assertEqual(response.headers['location'], '/')
+
+    def test_active_filters_fill_the_form_and_show_as_chips(self):
+        page = self.client.get('/search', params={
+            'query': 'storm r/AskReddit month:2025-12 score:>=500'}).content.decode()
+        self.assertIn('name="query" value="storm"', page)              # base query, no filters
+        self.assertIn('name="subreddit" value="askreddit"', page)
+        self.assertIn('<option value="2025-12" selected>December 2025</option>', page)
+        self.assertIn('<option value="&gt;=500" selected>500+ points</option>', page)
+        self.assertIn('href="/search?query=storm+month%3A2025-12+score%3A%3E%3D500" '
+                      'aria-label="Remove filter r/askreddit"', page)
+        self.assertIn('aria-label="Remove filter December 2025"', page)
+        self.assertIn('aria-label="Remove filter 500+ points"', page)
+        # a filter value the form has no option for is added as one
+        page = self.client.get('/search', params={'query': 'storm score:100..200'}).content.decode()
+        self.assertIn('<option value="100..200" selected>100..200 points</option>', page)
+
+    def test_story_page(self):
+        response = self.client.get('/story/c2?q=storm+-ship')
+        self.assertEqual(response.status_code, 200)
+        page = response.content.decode()
+        self.assertIn('<p>A lighthouse keeper told me about the storm of 1987.</p>', page)
+        self.assertIn('Back to results for “storm -ship”', page)
+        self.assertIn('href="/search?query=storm+-ship+subreddit%3AAskReddit">More from r/AskReddit', page)
+        self.assertIn('href="https://www.reddit.com/comments/def/x/c2"', page)
+        self.assertIn('<li>December 2025</li>', page)
+        without_query = self.client.get('/story/c2').content.decode()
+        self.assertIn('href="/search?query=r%2FAskReddit">More from r/AskReddit', without_query)
+
+    def test_unknown_story_is_a_404_page(self):
+        response = self.client.get('/story/nope', headers={'accept': 'text/html'})
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(b'Story not found', response.content)
+
+    def test_unknown_page_is_a_friendly_404(self):
+        response = self.client.get('/no-such-page', headers={'accept': 'text/html'})
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(b'Page not found', response.content)
+        response = self.client.get('/api/nothing')
+        self.assertEqual(response.json(), {'detail': 'Not Found'})
+
+    def test_favicon(self):
+        "#56: /favicon.ico used to be a 404"
+        response = self.client.get('/favicon.ico')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['content-type'], 'image/x-icon')
+        self.assertEqual(response.content[:4], b'\x00\x00\x01\x00')
+        self.assertEqual(self.client.get('/static/favicon.svg').status_code, 200)
+        self.assertIn(b'<link rel="icon" href="/favicon.ico"', self.client.get('/').content)
+
+    def test_random_redirects_to_a_story(self):
+        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
+            response = self.client.get('/random', follow_redirects=False)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['location'], '/story/c1')
+        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
+            self.assertIn(b'My grandfather taught me chess', self.client.get('/random').content)
+
+    def test_random_goes_home_when_nothing_matches(self):
+        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='zzzz'):
+            response = self.client.get('/random', follow_redirects=False)
+        self.assertEqual(response.headers['location'], '/')
+
+    def test_home_page(self):
+        page = self.client.get('/').content.decode()
+        self.assertIn('Search 3 long, upvoted reddit comments', page)
+        self.assertIn('href="/search?query=dentist+-kids"', page)
+        self.assertIn('<code>r/nursing</code>', page)                  # inline query help
+        self.assertNotIn('googlesyndication', page)                   # ads and analytics only on the live site
+        live = self.client.get('/', headers={'host': 'wisdomofreddit.com'}).content.decode()
+        self.assertIn('googlesyndication', live)
+        self.assertIn('G-7NJY5XLDFK', live)
+
+    def test_practice_pages_keep_their_old_look(self):
+        "#59 leaves the QA practice pages as they were"
+        page = self.client.get('/trial-page-bug').content
+        self.assertIn(b'/static/css/wor_style.css', page)
+        self.assertNotIn(b'/static/css/site.css', page)
 
     def test_pro_tips_cover_the_query_syntax(self):
         page = self.client.get('/pro-tips').content
@@ -122,33 +217,6 @@ class AppTest(unittest.TestCase):
         for example in [b'subreddit:nursing', b'r/nursing', b'month:2025-12', b'month:2024-06..2025-01',
                         b'score:&gt;1000', b'score:100..500']:
             self.assertIn(example, page)
-
-    def test_subreddit_link_searches_again_within_it(self):
-        response = self.client.get('/search?query=lighthouse')
-        self.assertIn(b'href = "/search?query=lighthouse%20subreddit%3AAskReddit"', response.content)
-        # an existing subreddit filter is replaced, not added to
-        response = self.client.get('/search?query=lighthouse+-ship+r%2FAskReddit')
-        self.assertIn(b'href = "/search?query=lighthouse%20-ship%20subreddit%3AAskReddit"',
-                      response.content)
-        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
-            response = self.client.get('/random')
-        self.assertIn(b'href = "/search?query=subreddit%3Achess"', response.content)
-
-    def test_filtered_search_page(self):
-        response = self.client.get('/search?query=chess+OR+lighthouse+subreddit%3AAskReddit')
-        self.assertIn(b'/r/AskReddit', response.content)
-        self.assertNotIn(b'/r/chess', response.content)
-
-    def test_random_page_shows_result(self):
-        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='chess'):
-            response = self.client.get('/random')
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b'/r/chess', response.content)
-
-    def test_random_page_gives_up_when_nothing_matches(self):
-        with mock.patch.object(wisdomofreddit, 'get_random_query', return_value='zzzz'):
-            response = self.client.get('/random')
-        self.assertEqual(response.status_code, 200)
 
     def test_static_pages_load(self):
         pages = ['/', '/about', '/why', '/uses', '/pro-tips', '/examples', '/blog',

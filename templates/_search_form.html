@@ -1,0 +1,6 @@
+<form class="search-form" action="/search" method="get" role="search">
+  <label class="visually-hidden" for="{{ input_id|default('query') }}">Search stories</label>
+  <input type="search" id="{{ input_id|default('query') }}" name="query" value="{{ query|default('') }}" placeholder="{{ placeholder|default('Describe a story, e.g. worst job interview ever') }}" autocomplete="off" {% if autofocus %}autofocus{% endif %}>
+  <button class="button" type="submit">Search</button>
+  {% if show_random %}<a class="button secondary" href="/random">Random story</a>{% endif %}
+</form>

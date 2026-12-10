@@ -150,6 +150,10 @@ class SnippetTest(unittest.TestCase):
         cut = search_api.snippet(text, chars=22)
         self.assertEqual(cut, 'word word word word…')
 
+    def test_markdown_and_entities_are_removed(self):
+        self.assertEqual(search_api.snippet('Get a *union shop*!\n\n&gt; **quoted** [link](https://x.y) &amp; more'),
+                         'Get a union shop! quoted link & more')
+
     def test_one_long_word_is_cut_anyway(self):
         self.assertEqual(search_api.snippet('x' * 50, chars=10), 'x' * 10 + '…')
 

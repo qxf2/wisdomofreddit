@@ -1,12 +1,29 @@
-{% include "header.html" %}
-  <div class="container toppy">
-    <div class="row">
-      <div class="col-md-6 col-md-offset-3">
-	<h1 class="margin-base-vertical text-center">Writers, find what real people say!</h1>
-	{% include "form.html" %}
-      </div>
-    </div>
+{% extends "layout.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Real stories from real people, for writers.</h1>
+  <p class="lede">Search {% if story_count %}{{ "{:,}".format(story_count) }} {% endif %}long, upvoted reddit comments that tell a story. Describe the story you want in plain English, or look for exact words.</p>
+  {% with show_random=True, autofocus=True %}{% include "_search_form.html" %}{% endwith %}
+  <ul class="try" aria-label="Example searches">
+    <li style="color: var(--muted)">Try</li>
+    {% for example in ['the moment I knew my marriage was over', '"night shift" nurse', 'dentist -kids', 'worst boss score:>1000', '"grew up in" farm'] %}
+    <li><a class="chip" href="/search?query={{ example|q }}">{{ example }}</a></li>
+    {% endfor %}
+  </ul>
+  {% include "_search_tips.html" %}
+</section>
+<section class="features" aria-label="What it is for">
+  <div>
+    <h2><a href="/uses">Add realism</a></h2>
+    <p>Find out how a night-shift nurse, a dentist or a Londoner talks about their days, in their own words.</p>
   </div>
-  {% include "example_searches.html" %}
-  {% include "separator_1.html" %}
-  {% include "footer.html" %}
+  <div>
+    <h2><a href="/random">Get a writing prompt</a></h2>
+    <p>Read a random true story and see where it takes you. Every visit gives you a new one.</p>
+  </div>
+  <div>
+    <h2><a href="/why">Why this exists</a></h2>
+    <p>The lives of ordinary people are hard to search for. Reddit is full of them.</p>
+  </div>
+</section>
+{% endblock %}
