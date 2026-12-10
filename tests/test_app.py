@@ -12,6 +12,7 @@ import logging
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -222,6 +223,33 @@ class LoggingTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {'WOR_LOG_FILE': env_file}):
             self.assertEqual(wisdomofreddit.setup_logging(), env_file)
         self.assertEqual(wisdomofreddit.logger.handlers[0].baseFilename, env_file)
+
+    def test_rotation_under_concurrent_threads_loses_no_lines(self):
+        "Production is one process with a thread pool (#42): rotating there must lose nothing"
+        handler = wisdomofreddit.logger.handlers[0]
+        handler.maxBytes = 20 * 1024
+        handler.backupCount = 1000      # keep every rotated file so lines can be counted
+        threads, per_thread = 8, 500
+
+        def write(n):
+            for i in range(per_thread):
+                wisdomofreddit.logger.info('thread=%d line=%d %s', n, i, 'x' * 40)
+
+        workers = [threading.Thread(target=write, args=(n,)) for n in range(threads)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+        handler.flush()
+        files = [f for f in os.listdir(os.path.dirname(self.log_file)) if f.startswith('app.log')]
+        self.assertGreater(len(files), 10)      # it really rotated
+        lines = set()
+        for name in files:
+            with open(os.path.join(os.path.dirname(self.log_file), name), encoding='utf-8') as fp:
+                for line in fp:
+                    self.assertRegex(line, r' INFO wisdomofreddit: thread=\d+ line=\d+ x{40}$')
+                    lines.add(line.split(': ', 1)[1])
+        self.assertEqual(len(lines), threads * per_thread)
 
     def test_unwritable_log_file_falls_back_to_stderr(self):
         blocker = os.path.join(self.tmp, 'a_file')

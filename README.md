@@ -65,6 +65,13 @@ One process is enough: searches run in uvicorn's thread pool, so slow searches d
 It is also required: the Jammi vector store (`data/search/jammi`) can be opened by only one process at a time.
 A second worker or a second copy of the app on the same folder waits 5 s for the lock and then falls back to keyword search only (you will see `vector search failed` in the output).
 
+Logs in production ([#42](https://github.com/qxf2/wisdomofreddit/issues/42)):
+- The app's own log (searches and search errors) rotates itself at 5 MB and keeps 3 old files (`wisdomofreddit.log.1` to `.3`).
+  Set `WOR_LOG_FILE` to put it outside the code folder, for example `/var/log/wisdomofreddit/app.log`. Don't add a `logrotate` rule for this file as well.
+  Python's rotating handler is only safe inside one process. That is fine here because there is only one process (see above); its threads share a lock.
+  If we ever need several processes (for example after moving Jammi to its Postgres catalog), switch to `logging.handlers.WatchedFileHandler` and let `logrotate` do the rotating.
+- uvicorn's access log and startup messages go to stdout and stderr. Run uvicorn under systemd, so they go to the journal, and limit the journal's size with `SystemMaxUse=` in `journald.conf`.
+
 To check that a new version serves the same pages as the old one, run both (with separate copies of the search folder, for the reason above) and compare them:
 
 ```bash
