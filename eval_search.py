@@ -1,8 +1,8 @@
 """
 Search quality eval (#45): run a fixed set of queries against a search index
 and report, per query type, how many of the top 10 results are relevant,
-queries with no results, errors, quoted-phrase and exclusion checks, and
-latency.
+queries with no results, errors, quoted-phrase, exclusion and filter checks,
+and latency.
 
 A quoted query with no exact match may get related stories instead
 (story_search.Results.related, #46). Those are counted under "related", not
@@ -39,12 +39,13 @@ import statistics
 import time
 
 import story_search
+from query_parser import parse_query
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 EVAL_DIR = os.path.join(CURRENT_DIR, 'tests', 'search_eval')
 QUERIES = os.path.join(EVAL_DIR, 'queries.txt')
 LABELS = os.path.join(EVAL_DIR, 'labels.jsonl')
-TYPES = ['keyword', 'phrase', 'writer', 'mixed', 'awkward']
+TYPES = ['keyword', 'phrase', 'writer', 'mixed', 'filter', 'awkward']
 TOP = 10
 JEV_THRESHOLD = 0.5
 JEV_MAX_CHARS = 4000
@@ -108,6 +109,13 @@ def constraints(query):
     unquoted = _PHRASE.sub(' ', query)
     excluded = [a or b for a, b in _EXCLUDE.findall(unquoted)]
     return phrases, excluded
+
+
+def passes_filters(con, story_id, filters):
+    "Does the story pass the query's subreddit/month/score filters (#48)?"
+    where, params = filters.sql()
+    sql = 'SELECT 1 FROM stories WHERE id = ? AND %s' % where
+    return con.execute(sql, [story_id] + params).fetchone() is not None
 
 
 def matches(con, story_id, text):
@@ -214,6 +222,9 @@ def check_runs(runs, search_dir, labels, judges):
                                        if not all(matches(con, i, p) for p in phrases))
             run['excluded_hits'] = sum(1 for i in run['ids']
                                        if any(matches(con, i, w) for w in excluded))
+            filters = parse_query(run['query']).filters
+            run['filter_misses'] = sum(1 for i in run['ids']
+                                       if filters and not passes_filters(con, i, filters))
     finally:
         con.close()
     return runs
@@ -247,6 +258,7 @@ def summarize(runs, top=TOP):
             'errors': sum(1 for r in group if r['error']),
             'phrase_misses': sum(r['phrase_misses'] for r in group),
             'excluded_hits': sum(r['excluded_hits'] for r in group),
+            'filter_misses': sum(r.get('filter_misses', 0) for r in group),
             'median_ms': statistics.median(ms),
             'p95_ms': p95(ms),
         }
@@ -257,14 +269,15 @@ def summarize(runs, top=TOP):
 
 COLUMNS = [('type', 8), ('queries', 7), ('rel@10', 9), ('prec', 5), ('unjudged', 8),
            ('zero', 4), ('related', 7), ('errors', 6), ('phr.miss', 8), ('excl.hit', 8),
-           ('med ms', 7), ('p95 ms', 7)]
+           ('filt.miss', 9), ('med ms', 7), ('p95 ms', 7)]
 
 
 def format_row(kind, row):
     precision = '-' if row['precision'] is None else '%.2f' % row['precision']
     cells = [kind, row['queries'], '%d/%d' % (row['relevant'], row['max']), precision,
              row['unjudged'], row['zero'], row['related'], row['errors'], row['phrase_misses'],
-             row['excluded_hits'], '%.1f' % row['median_ms'], '%.1f' % row['p95_ms']]
+             row['excluded_hits'], row.get('filter_misses', 0), '%.1f' % row['median_ms'],
+             '%.1f' % row['p95_ms']]
     return '  '.join(str(c).rjust(w) if i else str(c).ljust(w)
                      for i, (c, (_, w)) in enumerate(zip(cells, COLUMNS)))
 
@@ -284,13 +297,14 @@ def format_compare(summary, before):
         if not old:
             continue
         lines.append('  %-8s rel@10 %+d (%d -> %d)  zero %+d  related %+d  errors %+d  '
-                     'phr.miss %+d  excl.hit %+d  p95 %+.1f ms'
+                     'phr.miss %+d  excl.hit %+d  filt.miss %+d  p95 %+.1f ms'
                      % (kind, row['relevant'] - old['relevant'], old['relevant'],
                         row['relevant'], row['zero'] - old['zero'],
                         row['related'] - old.get('related', 0),
                         row['errors'] - old['errors'],
                         row['phrase_misses'] - old['phrase_misses'],
                         row['excluded_hits'] - old['excluded_hits'],
+                        row.get('filter_misses', 0) - old.get('filter_misses', 0),
                         row['p95_ms'] - old['p95_ms']))
     return '\n'.join(lines)
 

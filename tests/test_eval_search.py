@@ -36,9 +36,9 @@ class InputTest(unittest.TestCase):
 
     def test_shipped_query_set(self):
         queries = eval_search.read_queries()
-        self.assertEqual(len(queries), 50)
+        self.assertEqual(len(queries), 56)
         self.assertEqual({k for k, _ in queries}, set(eval_search.TYPES))
-        self.assertEqual(len(set(q for _, q in queries)), 50)
+        self.assertEqual(len(set(q for _, q in queries)), 56)
 
     def test_shipped_labels_are_valid(self):
         for (query, story), judges in eval_search.read_labels().items():
@@ -133,6 +133,16 @@ class EvaluateTest(unittest.TestCase):
                 row.pop('median_ms'), row.pop('p95_ms')
         self.assertEqual(api, direct)
         self.assertEqual([r['ids'] for r in api_runs], [r['ids'] for r in direct_runs])
+
+    def test_filter_misses_are_counted(self):
+        with open(self.queries, 'a', encoding='utf-8') as fp:
+            fp.write('filter\tchess subreddit:chess\n')
+        with mock.patch.object(story_search, 'search', return_value=[
+                {'url': 'https://www.reddit.com/comments/def/x/c2'}]):     # c2 is in AskReddit
+            _, summary, _ = eval_search.evaluate(self.dir, self.queries, self.labels, repeat=1)
+        self.assertEqual(summary['filter']['filter_misses'], 1)
+        self.assertEqual(summary['keyword']['filter_misses'], 0)
+        self.assertIn('filt.miss', eval_search.format_table(summary))
 
     def test_phrase_misses_are_counted(self):
         with mock.patch.object(story_search, 'search', return_value=[

@@ -213,6 +213,50 @@ class SearchTest(unittest.TestCase):
         rowid = self.rowids()
         self.assertEqual(story_search.keyword_ids(self.con, p('grandfather lighthouse'))[0], rowid['c8'])
 
+    def test_filters_narrow_the_keyword_side(self):
+        with mock.patch.object(story_search, 'vector_ids', return_value=[]):
+            self.assertEqual(sorted(self.names(self.search('storm OR chess'))), ['t1_c1', 't1_c2'])
+            self.assertEqual(self.names(self.search('storm OR chess subreddit:Chess')), ['t1_c1'])
+            self.assertEqual(self.names(self.search('storm OR chess r/askreddit')), ['t1_c2'])
+            self.assertEqual(self.names(self.search('storm OR chess score:>100')), ['t1_c1'])
+            self.assertEqual(self.names(self.search('storm OR chess score:50..100')), ['t1_c2'])
+            self.assertEqual(self.search('storm OR chess month:2025-11'), [])
+            self.assertEqual(len(self.search('storm OR chess month:2025')), 2)
+            # a malformed filter is just a word, which nothing contains
+            self.assertEqual(self.search('month:december'), [])
+
+    def test_filters_narrow_the_vector_side(self):
+        rowid = self.rowids()
+        hits = [rowid['c2'], rowid['c3'], rowid['c1']]
+        with mock.patch.object(story_search, 'vector_ids', return_value=hits), \
+                mock.patch.object(story_search, 'can_filter_vectors', return_value=False):
+            # no keyword hits, so the order is the vector order
+            self.assertEqual(self.names(self.search('ghost sailor')), ['t1_c2', 't1_c3', 't1_c1'])
+            self.assertEqual(self.names(self.search('ghost sailor subreddit:tifu')), ['t1_c3'])
+
+    def test_old_store_fetches_more_vector_hits_to_filter(self):
+        with mock.patch.object(story_search, 'vector_ids', return_value=[]) as vector_ids, \
+                mock.patch.object(story_search, 'can_filter_vectors', return_value=False):
+            self.search('weird old man subreddit:tifu')
+        self.assertEqual(vector_ids.call_args[0][3], story_search.FILTERED_CANDIDATES)
+        self.assertIsNone(vector_ids.call_args[0][4])
+
+    def test_new_store_filters_inside_jammi(self):
+        with mock.patch.object(story_search, 'vector_ids', return_value=[]) as vector_ids, \
+                mock.patch.object(story_search, 'can_filter_vectors', return_value=True):
+            self.search('weird old man r/TIFU month:2025-12 score:>=10')
+        self.assertEqual(vector_ids.call_args[0][3], story_search.CANDIDATES)
+        self.assertEqual(vector_ids.call_args[0][4], "subreddit IN ('tifu') AND month >= '2025-12' "
+                                                     "AND month <= '2025-12' AND score >= 10")
+        self.assertEqual(vector_ids.call_args[0][2], 'weird old man')   # filters are not embedded
+
+    def test_only_filters_lists_top_scored_stories(self):
+        with mock.patch.object(story_search, 'vector_ids') as vector_ids:
+            self.assertEqual(self.names(self.search('subreddit:chess')), ['t1_c1'])
+            self.assertEqual(self.names(self.search('score:>=60')), ['t1_c1', 't1_c2', 't1_c3'])
+            self.assertEqual(self.names(self.search('score:>=60 -lighthouse')), ['t1_c1', 't1_c3'])
+        vector_ids.assert_not_called()
+
     def test_vector_failure_falls_back_to_keywords(self):
         with mock.patch.object(story_search, 'vector_ids', side_effect=RuntimeError('boom')):
             self.assertEqual(len(self.search('chess')), 1)
@@ -251,6 +295,12 @@ class VectorStoreTest(unittest.TestCase):
         db = story_search._vector_db(search_dir)
         hits = db.search(story_search.SOURCE, query=vectors[1].tolist(), k=1, select=['id'])
         self.assertEqual(hits.column('id').to_pylist(), ['c2'])
+        # filters run inside Jammi (#48): the nearest story in r/chess, not c2
+        self.assertTrue(story_search.can_filter_vectors(search_dir))
+        filters = story_search.parse_query('x subreddit:Chess score:>100').filters
+        hits = db.search(story_search.SOURCE, query=vectors[1].tolist(), k=3, select=['id'],
+                         filter=story_search.jammi_filter(filters))
+        self.assertEqual(hits.column('id').to_pylist(), ['c1'])
         con.close()
 
 

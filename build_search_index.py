@@ -71,7 +71,9 @@ def main():
         print(f'{len(missing)} stories have no vector yet; they are found by keyword search only')
 
     store = os.path.join(out, 'jammi', 'db')
-    if os.path.exists(story_search.vectors_path(out)) and (new_vectors or not os.path.isdir(store)):
+    # Stores built before #48 lack the filter columns, so they are rebuilt once
+    if os.path.exists(story_search.vectors_path(out)) and (
+            new_vectors or not os.path.isdir(store) or not story_search.has_filter_columns(out)):
         start = time.time()
         count = story_search.build_vector_store(out)
         timings['import'] = time.time() - start

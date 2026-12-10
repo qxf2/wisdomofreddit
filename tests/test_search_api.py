@@ -69,6 +69,20 @@ class SearchApiTest(unittest.TestCase):
         self.assertEqual(data['total'], 12)
         self.assertNotIn('c2', [r['id'] for r in data['results']])
 
+    def test_filtered_query(self):
+        data = self.search(q='storm subreddit:Weather score:>=48').json()
+        self.assertEqual(data['query']['filters'], {'subreddit': 'weather', 'score': '>=48'})
+        self.assertEqual(data['query']['words'], ['storm'])
+        self.assertEqual(sorted(r['id'] for r in data['results']), ['s08', 's09', 's10', 's11'])
+        self.assertTrue(all(r['subreddit'] == 'weather' for r in data['results']))
+        self.assertEqual(self.search(q='storm r/AskReddit').json()['total'], 1)
+        self.assertEqual(self.search(q='storm month:2025-11').json()['total'], 0)
+
+    def test_filter_only_query_lists_top_scored(self):
+        response = self.search(q='r/chess')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([r['id'] for r in response.json()['results']], ['c1'])
+
     def test_paging(self):
         first = self.search(q='storm', per_page=5).json()
         self.assertEqual((first['total'], first['pages'], len(first['results'])), (13, 3, 5))

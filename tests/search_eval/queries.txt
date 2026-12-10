@@ -1,5 +1,5 @@
 # Search eval queries (#45). One query per line: <type><TAB><query>
-# Types: keyword, phrase, writer, mixed, awkward. Lines starting with # are comments.
+# Types: keyword, phrase, writer, mixed, filter, awkward. Lines starting with # are comments.
 # The 10 queries from the #31 spike are marked with "#31" after the query.
 #
 # keyword: names and exact terms, unquoted
@@ -49,6 +49,14 @@ mixed	dog OR cat rescue
 mixed	dentist -kids
 mixed	chess NOT tournament
 mixed	"first job" boss -retail
+#
+# filter: subreddit:, month: and score: filters (#48); every result must pass them
+filter	night shift subreddit:nursing
+filter	"my students" r/Teachers
+filter	worst boss score:>1000
+filter	wedding disaster month:2025-12
+filter	ghost story subreddit:AskReddit
+filter	grandmother recipe subreddit:Cooking
 #
 # awkward: input that must not break anything
 awkward	ex-cia

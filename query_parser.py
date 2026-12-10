@@ -9,9 +9,21 @@ Supported syntax:
     NOT word          same as -word; NOT must be upper case
     AND               allowed, but words are ANDed anyway
 
+Filters (#48), anywhere in the query:
+    subreddit:nursing, r/nursing    only this subreddit (case does not matter);
+                                    several of them means any of them
+    month:2025-12                   only this month
+    month:2025                      only this year
+    month:2024-06..2025-01          a range of months (either end may be a year)
+    score:>500, score:>=500         a minimum reddit score (also <, <=)
+    score:100..500                  a score range
+    score:500                       exactly this score
+An unknown or malformed filter (month:dec, score:lots) is searched as text.
+
 Garbage never raises. Anything without a letter or digit is dropped, an
 unclosed quote counts as plain words, and operators with nothing to act on
-are ignored. A query that is only operators or punctuation parses as empty.
+are ignored. A query that is only operators or punctuation parses as empty
+(it may still have filters).
 """
 
 import re
@@ -34,6 +46,9 @@ ever really thing things stuff like story stories time times got get getting
 someone something somebody anyone one ones also even still
 """.split())
 
+_SUBREDDIT = re.compile(r'^(?:subreddit:|/?r/)([A-Za-z0-9][A-Za-z0-9_]{1,20})$', re.I)
+_MONTH = re.compile(r'^month:(\d{4}(?:-\d{2})?)(?:\.\.(\d{4}(?:-\d{2})?))?$', re.I)
+_SCORE = re.compile(r'^score:(?:(>=|<=|>|<)?(-?\d{1,9})|(-?\d{1,9})\.\.(-?\d{1,9}))$', re.I)
 _TOKEN = re.compile(r'(-?)"([^"]*)("?)|([^\s"]+)')
 _OPERATORS = {'AND', 'OR', 'NOT'}
 
@@ -53,12 +68,115 @@ class Term:
         return '"%s"' % self.text.replace('"', '')
 
 
+def _month_range(text):
+    "'2025-12' -> ('2025-12', '2025-12'), '2025' -> ('2025-01', '2025-12'); None if invalid"
+    year, _, month = text.partition('-')
+    if month:
+        return (text, text) if 1 <= int(month) <= 12 else None
+    return year + '-01', year + '-12'
+
+
+@dataclass
+class Filters:
+    "Narrow results by subreddit, month and score. Empty means no filter."
+    subreddits: list = field(default_factory=list)  # any of these (lower case)
+    month_from: str = None                          # 'YYYY-MM', inclusive
+    month_to: str = None
+    score_min: int = None                           # inclusive
+    score_max: int = None
+
+    def __bool__(self):
+        return bool(self.subreddits) or any(v is not None for v in (
+            self.month_from, self.month_to, self.score_min, self.score_max))
+
+    def add(self, word):
+        "Apply a filter token. Returns False if the word is not a valid filter."
+        m = _SUBREDDIT.match(word)
+        if m:
+            if m.group(1).lower() not in self.subreddits:
+                self.subreddits.append(m.group(1).lower())
+            return True
+        m = _MONTH.match(word)
+        if m:
+            first = _month_range(m.group(1))
+            last = _month_range(m.group(2) or m.group(1))
+            if not first or not last or first[0] > last[1]:
+                return False
+            self.month_from, self.month_to = first[0], last[1]
+            return True
+        m = _SCORE.match(word)
+        if m:
+            op, value, low, high = m.groups()
+            if low is not None:
+                low, high = int(low), int(high)
+                if low > high:
+                    return False
+                self._score(low, high)
+            else:
+                value = int(value)
+                self._score(*{'>': (value + 1, None), '>=': (value, None),
+                              '<': (None, value - 1), '<=': (None, value),
+                              None: (value, value)}[op])
+            return True
+        return False
+
+    def _score(self, low, high):
+        "Narrow the score range (score:>100 score:<1000 is a range)"
+        if low is not None:
+            self.score_min = low if self.score_min is None else max(self.score_min, low)
+        if high is not None:
+            self.score_max = high if self.score_max is None else min(self.score_max, high)
+
+    def sql(self, alias='stories'):
+        "(SQL condition on the stories table, params). ('1', []) when empty."
+        where, params = [], []
+        if self.subreddits:
+            where.append('%s.subreddit COLLATE NOCASE IN (%s)'
+                         % (alias, ','.join('?' * len(self.subreddits))))
+            params += self.subreddits
+        for column, op, value in (('month', '>=', self.month_from), ('month', '<=', self.month_to),
+                                  ('score', '>=', self.score_min), ('score', '<=', self.score_max)):
+            if value is not None:
+                where.append('%s.%s %s ?' % (alias, column, op))
+                params.append(value)
+        return (' AND '.join(where) or '1'), params
+
+    def describe(self):
+        "The filters as strings, e.g. {'subreddit': 'nursing', 'month': '2025-12', 'score': '>=500'}"
+        out = {}
+        if self.subreddits:
+            out['subreddit'] = ','.join(self.subreddits)
+        if self.month_from or self.month_to:
+            out['month'] = (self.month_from if self.month_from == self.month_to
+                            else '%s..%s' % (self.month_from, self.month_to))
+        low, high = self.score_min, self.score_max
+        if low is not None and high is not None:
+            out['score'] = str(low) if low == high else '%d..%d' % (low, high)
+        elif low is not None:
+            out['score'] = '>=%d' % low
+        elif high is not None:
+            out['score'] = '<=%d' % high
+        return out
+
+
+def is_filter(word):
+    "Is this word a valid filter?"
+    return Filters().add(word)
+
+
+def with_subreddit(text, subreddit):
+    "The query text with any subreddit filter replaced by subreddit:<name>"
+    words = [w for w in text.split() if not _SUBREDDIT.match(w)]
+    return ' '.join(words + ['subreddit:' + subreddit])
+
+
 @dataclass
 class Query:
     clauses: list = field(default_factory=list)    # AND of clauses; each clause is an OR of Terms
     excluded: list = field(default_factory=list)   # Terms a result must not contain
     text: str = ''                                 # what was typed
     operators: bool = False                        # did it use AND, OR or NOT?
+    filters: Filters = field(default_factory=Filters)
 
     @property
     def empty(self):
@@ -92,7 +210,7 @@ class Query:
                 len(a) == len(b) for a, b in zip(clauses, self.clauses)):
             return self
         return Query(clauses=clauses, excluded=list(self.excluded), text=self.text,
-                     operators=self.operators)
+                     operators=self.operators, filters=self.filters)
 
     def fts_any(self):
         "FTS5 query matching any searched term, minus the exclusions"
@@ -128,8 +246,8 @@ class Query:
 
     @property
     def plain(self):
-        "Only words: no quotes, exclusions or operators"
-        return not (self.has_phrase or self.excluded or self.operators)
+        "Only words: no quotes, exclusions, operators or filters"
+        return not (self.has_phrase or self.excluded or self.operators or self.filters)
 
     def describe(self):
         """The parsed query as plain data (for the JSON API): words and phrases
@@ -137,7 +255,8 @@ class Query:
         return {'words': [c[0].text for c in self.clauses if len(c) == 1 and not c[0].quoted],
                 'phrases': [c[0].text for c in self.clauses if len(c) == 1 and c[0].quoted],
                 'any_of': [[t.text for t in c] for c in self.clauses if len(c) > 1],
-                'excluded': [t.text for t in self.excluded]}
+                'excluded': [t.text for t in self.excluded],
+                'filters': self.filters.describe()}
 
     def vector_text(self):
         """The text to embed. Plain queries are embedded as typed (so an emoji or
@@ -149,7 +268,7 @@ class Query:
 
 
 def _tokens(text):
-    "Yield ('op', name), ('term', Term) or ('exclude', Term)"
+    "Yield ('op', name), ('filter', word), ('term', Term) or ('exclude', Term)"
     for minus, inner, closed, word in _TOKEN.findall(text):
         if not word and not closed:
             # an unclosed quote: its words are plain words
@@ -163,6 +282,8 @@ def _tokens(text):
             continue
         if word in _OPERATORS:
             yield 'op', word
+        elif is_filter(word):
+            yield 'filter', word
         elif word.startswith('-') and _has_text(word):
             yield 'exclude', Term(word.lstrip('-'))
         elif _has_text(word):
@@ -177,6 +298,10 @@ def parse_query(text):
     query.text = text
     pending_or = pending_not = False
     for kind, value in _tokens(text):
+        if kind == 'filter':
+            query.filters.add(value)
+            pending_or = pending_not = False
+            continue
         if kind == 'op':
             query.operators = True
             if value == 'OR':

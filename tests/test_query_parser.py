@@ -7,7 +7,7 @@ Run from the repo root:
 
 import unittest
 
-from query_parser import Term, parse_query
+from query_parser import Term, parse_query, with_subreddit
 
 
 def shape(text):
@@ -147,6 +147,78 @@ class AwkwardInputTest(unittest.TestCase):
         q = parse_query(text)
         self.assertEqual(len(q.clauses), 301)
         self.assertTrue(q.plain)
+
+
+class FilterTest(unittest.TestCase):
+    "subreddit:, month: and score: filters (#48)"
+
+    def filters(self, text):
+        return parse_query(text).filters.describe()
+
+    def test_subreddit(self):
+        q = parse_query('night shift subreddit:Nursing')
+        self.assertEqual(q.words, ['night', 'shift'])
+        self.assertEqual(q.filters.subreddits, ['nursing'])
+        for text in ['r/nursing', '/r/nursing', 'R/Nursing', 'SUBREDDIT:nursing']:
+            self.assertEqual(self.filters(text), {'subreddit': 'nursing'}, text)
+        self.assertEqual(self.filters('r/nursing subreddit:medicine r/nursing'),
+                         {'subreddit': 'nursing,medicine'})
+
+    def test_month(self):
+        self.assertEqual(self.filters('month:2025-12'), {'month': '2025-12'})
+        self.assertEqual(self.filters('month:2025'), {'month': '2025-01..2025-12'})
+        self.assertEqual(self.filters('month:2024-06..2025-01'), {'month': '2024-06..2025-01'})
+        self.assertEqual(self.filters('month:2010..2012'), {'month': '2010-01..2012-12'})
+        self.assertEqual(self.filters('month:2025-01 month:2024-02'), {'month': '2024-02'})  # last wins
+
+    def test_score(self):
+        self.assertEqual(self.filters('score:>500'), {'score': '>=501'})
+        self.assertEqual(self.filters('score:>=500'), {'score': '>=500'})
+        self.assertEqual(self.filters('score:<100'), {'score': '<=99'})
+        self.assertEqual(self.filters('score:100..500'), {'score': '100..500'})
+        self.assertEqual(self.filters('score:42'), {'score': '42'})
+        self.assertEqual(self.filters('score:>100 score:<=1000'), {'score': '101..1000'})
+
+    def test_malformed_filters_are_plain_words(self):
+        for text in ['month:dec', 'month:2025-13', 'month:2025-06..2025-01', 'score:lots',
+                     'score:>', 'score:500..100', 'subreddit:', 'subreddit:a', 'r/x!', 'colour:red']:
+            q = parse_query(text)
+            self.assertFalse(q.filters, text)
+            self.assertEqual(q.words, [text], text)
+
+    def test_filters_are_not_searched_or_embedded(self):
+        q = parse_query('my dad subreddit:AskReddit score:>10')
+        self.assertFalse(q.empty)
+        self.assertFalse(q.plain)
+        self.assertEqual(q.fts(), '"my" AND "dad"')
+        self.assertEqual(q.vector_text(), 'my dad')
+
+    def test_filter_only_query_is_empty_but_filtered(self):
+        q = parse_query('subreddit:nursing')
+        self.assertTrue(q.empty)
+        self.assertTrue(q.filters)
+        self.assertFalse(parse_query('dad').filters)
+
+    def test_filter_after_or_does_not_join_the_group(self):
+        q = parse_query('cats OR r/dogs rescue')
+        self.assertEqual(q.clauses, [[Term('cats')], [Term('rescue')]])
+        self.assertEqual(q.filters.subreddits, ['dogs'])
+
+    def test_filters_survive_stop_word_removal(self):
+        q = parse_query('the dog r/pets').without_stop_words()
+        self.assertEqual(q.filters.subreddits, ['pets'])
+
+    def test_sql(self):
+        where, params = parse_query('r/a1 r/b2 month:2025 score:>=5').filters.sql('s')
+        self.assertEqual(where, 's.subreddit COLLATE NOCASE IN (?,?) AND s.month >= ? '
+                                'AND s.month <= ? AND s.score >= ?')
+        self.assertEqual(params, ['a1', 'b2', '2025-01', '2025-12', 5])
+        self.assertEqual(parse_query('dad').filters.sql(), ('1', []))
+
+    def test_with_subreddit(self):
+        self.assertEqual(with_subreddit('"night shift" nurse r/medicine', 'nursing'),
+                         '"night shift" nurse subreddit:nursing')
+        self.assertEqual(with_subreddit('dad', 'AskReddit'), 'dad subreddit:AskReddit')
 
 
 if __name__ == '__main__':
