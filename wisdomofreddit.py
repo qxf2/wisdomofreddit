@@ -10,10 +10,13 @@ import logging
 from logging.handlers import RotatingFileHandler
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+import search_api
 import story_search
 
 DEFAULT_LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),'logs','wisdomofreddit.log')
@@ -55,6 +58,17 @@ app = FastAPI(title='Wisdom of reddit',
               description='Search long, high quality reddit comments that tell a story.')
 app.mount('/static', StaticFiles(directory=os.path.join(CURRENT_DIR,'static')), name='static')
 templates = Jinja2Templates(directory=os.path.join(CURRENT_DIR,'templates'))
+app.include_router(search_api.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    "API callers get one readable message, e.g. 'per_page: Input should be less than or equal to 50'"
+    if not request.url.path.startswith('/api/'):
+        return await request_validation_exception_handler(request,exc)
+    problems = ['%s: %s' % ('.'.join(str(part) for part in error['loc'][1:]) or 'request',error['msg'])
+                for error in exc.errors()]
+    return JSONResponse(status_code=422,content={'detail':'; '.join(problems)})
 
 PAGES = 'pages'
 PRACTICE = 'QA practice pages'

@@ -110,6 +110,30 @@ class EvaluateTest(unittest.TestCase):
         self.assertIn('keyword', table)
         self.assertIn('1/10', table)
 
+    def test_api_mode_gives_the_same_report(self):
+        "--api runs the queries through a live site's JSON API (#57)"
+        import threading
+        import time
+        import uvicorn
+        import wisdomofreddit
+        server = uvicorn.Server(uvicorn.Config(wisdomofreddit.app, host='127.0.0.1', port=0,
+                                               log_level='warning'))
+        thread = threading.Thread(target=server.run, daemon=True)
+        with mock.patch.object(wisdomofreddit, 'SEARCH_DIR', self.dir):
+            thread.start()
+            self.addCleanup(thread.join)
+            self.addCleanup(setattr, server, 'should_exit', True)
+            while not server.started:
+                time.sleep(0.01)
+            port = server.servers[0].sockets[0].getsockname()[1]
+            direct_runs, direct, _ = self.evaluate()
+            api_runs, api, _ = self.evaluate(api='http://127.0.0.1:%d' % port)
+        for summary in (direct, api):
+            for row in summary.values():
+                row.pop('median_ms'), row.pop('p95_ms')
+        self.assertEqual(api, direct)
+        self.assertEqual([r['ids'] for r in api_runs], [r['ids'] for r in direct_runs])
+
     def test_phrase_misses_are_counted(self):
         with mock.patch.object(story_search, 'search', return_value=[
                 {'url': 'https://www.reddit.com/comments/abc/x/c1'}]):

@@ -40,6 +40,11 @@ Then it encodes each story for semantic search on your CPU, which takes about a 
 The second command starts the site at http://localhost:6464. Try `dad`, `"my mom"`, `worst job interview ever`, or click Random.
 The API docs are at http://localhost:6464/docs. Set `WOR_PORT` to use another port.
 
+The site also has a JSON API ([#57](https://github.com/qxf2/wisdomofreddit/issues/57)), documented at `/docs`:
+- `GET /api/search?q=...&page=1&per_page=10` returns the query as parsed (words, phrases, OR groups, exclusions, filters), the total found (at most 100), and one page of stories (id, snippet, subreddit, month, score, created_utc, permalink).
+  A query with nothing to search for (empty, or only punctuation) gets a 400, and a missing or out-of-range parameter gets a 422. Both come with a readable `detail` message.
+- `GET /api/stories/{id}` returns one story in full (the same fields plus `body`), or a 404.
+
 To try the larger tester sample instead, get `sample_scored.db` from Drive ([#15](https://github.com/qxf2/wisdomofreddit/issues/15)) and put it in `./data`.
 It has 2,000 comments, of which 602 are stories (about 4 minutes to encode):
 
@@ -150,6 +155,7 @@ Testers can ask for `sample_comments.db` and `sample_scored.db` on Drive (see [#
    Relevance comes from `tests/search_eval/labels.jsonl`. A human label wins over a Jev label. The Claude labels from #31 are only used to report how often Jev agrees with them.
    New results that nobody has labelled are listed and not counted as wrong. Add `--label-jev` to have Jev label them (needs `TYPESAFE_API_KEY`, costs a fraction of a cent), and commit the updated labels file.
    Use `--save after.json` to keep a report, and `--per-query` to see each query.
+   Add `--api http://localhost:6464` to send the queries through the running site's JSON API instead (stop the site before a direct run: only one process can open the vector store).
 
 ## 4. Appendix: rebuilding the old 2007 to 2015 index
 
