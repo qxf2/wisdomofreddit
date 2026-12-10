@@ -1,7 +1,7 @@
 # Wisdom of Reddit
 
 A search engine for long, high quality reddit comments that tell a story.
-The site is a Flask app (`wisdomofreddit.py`). It searches stories with SQLite FTS5 (keywords and "quoted phrases") plus [Jammi](https://pypi.org/project/jammi-ai/) vector search (plain-English queries), fused with reciprocal rank fusion.
+The site is a [FastAPI](https://fastapi.tiangolo.com/) app (`wisdomofreddit.py`) served by uvicorn. It searches stories with SQLite FTS5 (keywords and "quoted phrases") plus [Jammi](https://pypi.org/project/jammi-ai/) vector search (plain-English queries), fused with reciprocal rank fusion.
 The design comes from the search spike in [#31](https://github.com/qxf2/wisdomofreddit/issues/31); the code is in `story_search.py`.
 
 ## 1. Setup
@@ -38,6 +38,7 @@ python wisdomofreddit.py
 The first command builds the index in `./data/search`. The keyword index takes a second.
 Then it encodes each story for semantic search on your CPU, which takes about a minute for the 200 stories. The model (about 90 MB) is downloaded the first time.
 The second command starts the site at http://localhost:6464. Try `dad`, `"my mom"`, `worst job interview ever`, or click Random.
+The API docs are at http://localhost:6464/docs. Set `WOR_PORT` to use another port.
 
 To try the larger tester sample instead, get `sample_scored.db` from Drive ([#15](https://github.com/qxf2/wisdomofreddit/issues/15)) and put it in `./data`.
 It has 2,000 comments, of which 602 are stories (about 4 minutes to encode):
@@ -51,6 +52,24 @@ Use `--no-encode` to skip encoding. Search then works on keywords only, and runn
 
 Each search is logged (query and number of results) to `logs/wisdomofreddit.log`, and search errors are logged with a stack trace.
 To log somewhere else, set `WOR_LOG_FILE`, for example `WOR_LOG_FILE=/var/log/wor/app.log python wisdomofreddit.py`.
+
+### Running it in production
+
+Run the app with uvicorn, **as one process** (no `--workers`), behind a web server such as nginx that handles HTTPS:
+
+```bash
+WOR_SEARCH_DIR=/path/to/data/search uvicorn wisdomofreddit:app --host 127.0.0.1 --port 6464
+```
+
+One process is enough: searches run in uvicorn's thread pool, so slow searches don't block each other.
+It is also required: the Jammi vector store (`data/search/jammi`) can be opened by only one process at a time.
+A second worker or a second copy of the app on the same folder waits 5 s for the lock and then falls back to keyword search only (you will see `vector search failed` in the output).
+
+To check that a new version serves the same pages as the old one, run both (with separate copies of the search folder, for the reason above) and compare them:
+
+```bash
+python compare_routes.py http://localhost:6464 http://localhost:6471
+```
 
 ## 3. Getting new comments (2025 onwards)
 
