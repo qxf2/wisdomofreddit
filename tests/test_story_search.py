@@ -122,7 +122,15 @@ class SearchTest(unittest.TestCase):
         db = story_search.csv_to_comments_db(sample, os.path.join(self.tmp, 'csv.db'))
         con = story_search.connect(os.path.join(self.tmp, 'csv_search'))
         self.assertEqual(story_search.add_stories(con, db), 200)
+        months = {m for (m,) in con.execute('SELECT DISTINCT month FROM stories')}
         con.close()
+        self.assertEqual(months, {'2025-12'})   # worked out from created_utc (#48)
+
+    def test_utc_month(self):
+        self.assertEqual(story_search.utc_month('1767225599'), '2025-12')
+        self.assertEqual(story_search.utc_month(1767225600), '2026-01')
+        self.assertEqual(story_search.utc_month(''), '')
+        self.assertEqual(story_search.utc_month(None), '')
 
     def rowids(self):
         return dict(self.con.execute('SELECT id, rowid FROM stories'))
