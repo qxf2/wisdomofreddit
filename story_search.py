@@ -95,6 +95,15 @@ def add_stories(con, comments_db):
     return added
 
 
+def utc_month(created_utc):
+    "YYYY-MM (UTC) of a unix time, or '' when it is missing or not a number"
+    from datetime import datetime, timezone
+    try:
+        return datetime.fromtimestamp(int(float(created_utc)), timezone.utc).strftime('%Y-%m')
+    except (TypeError, ValueError):
+        return ''
+
+
 def csv_to_comments_db(csv_path, db_path):
     """Load a CSV with the fetch_comments columns (like sample_data/sample_comments.csv)
     into a comments db, scoring every row as a story. Returns db_path."""
@@ -104,7 +113,7 @@ def csv_to_comments_db(csv_path, db_path):
     con.execute('CREATE TABLE story_scores (id TEXT PRIMARY KEY, p_story REAL, vividness REAL)')
     with open(csv_path, newline='', encoding='utf-8') as fp:
         for row in csv.DictReader(fp):
-            row['month'] = row.get('month') or ''
+            row['month'] = row.get('month') or utc_month(row.get('created_utc'))
             con.execute('INSERT INTO comments VALUES (%s)' % ','.join('?' * len(COLUMNS)),
                         [row.get(c) for c in COLUMNS])
             con.execute('INSERT OR IGNORE INTO story_scores VALUES (?, 1, 5)', (row['id'],))
