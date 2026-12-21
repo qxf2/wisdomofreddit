@@ -140,6 +140,17 @@ class SearchApiTest(unittest.TestCase):
         self.assertIn('/api/stories/{story_id}', paths)
 
 
+class SnippetInResultsTest(unittest.TestCase):
+
+    def test_results_show_the_match(self):
+        body = 'filler ' * 100 + 'my zebra ran away. ' + 'more ' * 100
+        with mock.patch.object(story_search, 'search', return_value=[dict(
+                id='z1', comment=body, subreddit='zoo', month='2025-12', score=50,
+                created_utc=1764547200, url='https://www.reddit.com/comments/a/x/z1')]):
+            data = TestClient(wisdomofreddit.app).get('/api/search', params={'q': 'zebra'}).json()
+        self.assertIn('my zebra ran away', data['results'][0]['snippet'])
+
+
 class SnippetTest(unittest.TestCase):
 
     def test_short_text_is_kept_on_one_line(self):
@@ -156,6 +167,26 @@ class SnippetTest(unittest.TestCase):
 
     def test_one_long_word_is_cut_anyway(self):
         self.assertEqual(search_api.snippet('x' * 50, chars=10), 'x' * 10 + '…')
+
+    def test_snippet_shows_a_phrase_from_deep_in_the_story(self):
+        text = 'filler ' * 100 + 'then I worked at Walmart for years. ' + 'more ' * 100
+        cut = search_api.snippet(text, terms=['worked at walmart'])
+        self.assertIn('worked at Walmart', cut)
+        self.assertTrue(cut.startswith('…filler') and cut.endswith('…'))
+        self.assertLessEqual(len(cut), search_api.SNIPPET_CHARS + 2)
+
+    def test_snippet_shows_as_many_words_as_possible(self):
+        text = 'a job. ' + 'filler ' * 100 + 'I quit both jobs that day. ' + 'more ' * 100
+        self.assertIn('quit both jobs', search_api.snippet(text, terms=['quit', 'job']))
+
+    def test_snippet_starts_at_the_beginning_when_that_is_as_good(self):
+        text = 'My dad left. ' + 'filler ' * 100 + 'My dad came back.'
+        self.assertTrue(search_api.snippet(text, terms=['dad']).startswith('My dad left.'))
+        self.assertTrue(search_api.snippet(text, terms=['zebra']).startswith('My dad left.'))
+
+    def test_snippet_at_the_end_of_the_story(self):
+        text = 'filler ' * 100 + 'the end (dentist)'
+        self.assertTrue(search_api.snippet(text, terms=['dentist']).endswith('the end (dentist)'))
 
 
 if __name__ == '__main__':
