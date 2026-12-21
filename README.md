@@ -166,7 +166,46 @@ Testers can ask for `sample_comments.db` and `sample_scored.db` on Drive (see [#
    Use `--save after.json` to keep a report, and `--per-query` to see each query.
    Add `--api http://localhost:6464` to send the queries through the running site's JSON API instead (stop the site before a direct run: only one process can open the vector store).
 
-## 4. Appendix: rebuilding the old 2007 to 2015 index
+## 4. Automated UI and API tests
+
+These tests check a running site. First start the app with the sample data (section 2) and leave it running.
+Then open a second terminal in the repo folder, activate the venv and install the test tools (once):
+
+```bash
+python -m pip install pytest pytest-playwright requests
+python -m playwright install chromium
+```
+
+UI tests ([#75](https://github.com/qxf2/wisdomofreddit/issues/75)): homepage, keyword search and "no stories found".
+
+```bash
+python -m pytest tests/ui/test_high_priority_ui.py -v
+```
+
+Add `--headed --slowmo 500` to watch the browser.
+`tests/ui/test_wisdomofreddit_search.py` is for the old UI. It does not work with the new UI.
+
+API tests ([#76](https://github.com/qxf2/wisdomofreddit/issues/76)): a valid search, bad searches, and the homepage's status and speed.
+
+```bash
+python -m pytest tests/api -v
+```
+
+Both use http://localhost:6464. Set `WOR_URL` to test another host.
+
+**Report the results to Testiny** ([#77](https://github.com/qxf2/wisdomofreddit/issues/77)). You need Node.js and a Testiny API key.
+Keep the key in an environment variable and never commit it:
+
+```bash
+export TESTINY_API_KEY=...          # PowerShell: $env:TESTINY_API_KEY="..."
+python tests/report_to_testiny.py
+```
+
+This runs the UI and API tests, writes `results.xml` and creates a test run in Testiny.
+`tests/testiny_cases.json` links each test to its Testiny test case, so add new tests there.
+Use `--no-upload` to try it without Testiny.
+
+## 5. Appendix: rebuilding the old 2007 to 2015 index
 
 The live site's original index came from a BigQuery copy of reddit, which has since stopped updating.
 These steps are kept for reference. The query processes about 450 GB.
