@@ -22,6 +22,7 @@ from query_parser import parse_query
 MAX_RESULTS = 100     # stories ranked per query; fusing two lists of 25 gives at most 50
 MAX_PER_PAGE = 50
 SNIPPET_CHARS = 300
+SNIPPET_LEAD = 60     # characters shown before the first match
 MAX_QUERY_CHARS = 500
 
 logger = logging.getLogger('wisdomofreddit')
@@ -43,7 +44,8 @@ class ParsedQuery(BaseModel):
 
 class Story(BaseModel):
     id: str = Field(description='The reddit comment id')
-    snippet: str = Field(description='The start of the story, cut at a word')
+    snippet: str = Field(description='The part of the story that shows the searched '
+                                     'words, or its start, cut at a word')
     subreddit: str
     month: str = Field(description='YYYY-MM the comment was posted')
     score: int = Field(description='Reddit score (upvotes minus downvotes)')
@@ -70,18 +72,56 @@ class Error(BaseModel):
     detail: str
 
 
-def snippet(text, chars=SNIPPET_CHARS):
-    "The first `chars` characters of text as plain text on one line (no markdown), cut at a word"
+def _term_pattern(term):
+    """Regex for a searched word or phrase. Common endings are allowed, because
+    the index matches them too: job finds jobs, "worked at" finds "working at"."""
+    parts = []
+    for word in re.findall(r'\w+', term):
+        stem = re.sub(r'(ing|ed|es|s|e)$', '', word) if len(word) > 4 else word
+        parts.append(re.escape(stem) + r'(?:e|s|es|ed|ing)?')
+    return re.compile(r'\b' + r'\W+'.join(parts) + r'\b', re.IGNORECASE) if parts else None
+
+
+def _best_start(text, terms, chars):
+    """Where the snippet should start, so that it shows as many of the searched
+    terms as possible. 0 (the start of the story) wins when it is as good."""
+    found = []    # (position, end, term) of every match
+    for term in terms:
+        pattern = _term_pattern(term)
+        if pattern:
+            found += [(m.start(), m.end(), term) for m in pattern.finditer(text)]
+    best, best_count = 0, len({term for _, end, term in found if end <= chars})
+    for position, _, _ in sorted(found):
+        start = max(0, position - SNIPPET_LEAD)
+        start = text.rfind(' ', 0, start) + 1 if start else 0    # don't cut a word
+        count = len({term for a, b, term in found if start <= a and b <= start + chars})
+        if count > best_count:
+            best, best_count = start, count
+    return best
+
+
+def snippet(text, chars=SNIPPET_CHARS, terms=()):
+    """About `chars` characters of text as plain text on one line (no markdown),
+    cut at words: the part that shows the searched terms (#80), or the start."""
     text = story_text.to_plain(text)
     if len(text) <= chars:
         return text
+    start = _best_start(text, terms, chars)
+    before, text = ('…' if start else ''), text[start:]
+    if len(text) <= chars:
+        return before + text
     cut = text[:chars + 1]
     cut = cut[:cut.rfind(' ')] if ' ' in cut else cut[:chars]
-    return re.sub(r'[\s,;:.-]+$', '', cut) + '…'
+    return before + re.sub(r'[\s,;:.-]+$', '', cut) + '…'
 
 
-def to_story(result, full=False):
-    fields = dict(id=result['id'], snippet=snippet(result['comment']),
+def snippet_terms(parsed):
+    "What to look for in the snippets: the phrases and words searched, without stop words"
+    return [term.text for clause in parsed.without_stop_words().clauses for term in clause]
+
+
+def to_story(result, full=False, terms=()):
+    fields = dict(id=result['id'], snippet=snippet(result['comment'], terms=terms),
                   subreddit=result['subreddit'] or '', month=result['month'] or '',
                   score=result['score'] or 0, created_utc=int(result['created_utc'] or 0),
                   permalink=result['url'])
@@ -114,12 +154,13 @@ def api_search(q: str = Query(..., max_length=MAX_QUERY_CHARS,
         raise HTTPException(503, 'Search is not available right now. Please try again later.')
     logger.info('API search query=%r results=%d page=%d', q, len(results), page)
     start = (page - 1) * per_page
+    terms = snippet_terms(parsed)
     return SearchResponse(
         query=ParsedQuery(text=q, **parsed.describe()),
         total=len(results), page=page, per_page=per_page,
         pages=math.ceil(len(results) / per_page),
         related=bool(getattr(results, 'related', False)),
-        results=[to_story(r) for r in results[start:start + per_page]])
+        results=[to_story(r, terms=terms) for r in results[start:start + per_page]])
 
 
 @router.get('/stories/{story_id}', response_model=FullStory,
