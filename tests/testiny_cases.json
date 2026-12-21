@@ -1,0 +1,8 @@
+{
+  "test_homepage_loads": "TC-1",
+  "test_keyword_search_shows_stories": "TC-9",
+  "test_nonsense_search_shows_no_results": "TC-15",
+  "test_valid_search_returns_stories": "TC-45",
+  "test_bad_search_is_handled_cleanly": "TC-53",
+  "test_homepage_answers_quickly": "TC-30"
+}
